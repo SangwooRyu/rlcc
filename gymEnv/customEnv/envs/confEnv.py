@@ -1,0 +1,54 @@
+import gym
+from gym import spaces
+import numpy as np
+
+class BitrateSelection(gym.Env):
+    """Custom Environment that follows gym interface"""
+
+    def __init__(self):
+        super(CustomEnv, self).__init__()
+        # Define action and observation space
+        # They must be gym.spaces objects
+        self.bitrateType = ['LD', 'SD', 'HD']
+        self.action_space = spaces.Discrete(len(self.bitrateType))
+        self.history_size = 5
+
+        # Tuple of (Loss, Delay, Delay-Interval, EMB, Sender's Rate)
+        self.observation_space = spaces.Tuple(spaces.Box(low = 0, high = 1, shape=(1, self.history_size)), # Loss
+                                                spaces.Box(low = 0, high = 1, shape=(1, self.history_size)), # Delay
+                                                spaces.Box(low = 0, high = 1, shape=(1, self.history_size)), # Delay-Interval
+                                                spaces.Box(low = 0, high = 1, shape=(1, self.history_size)), # EMB
+                                                spaces.Box(low = 0, high = 1, shape=(1, self.history_size))) # Sender's Rate
+
+        # Initialize all the variables that will be used
+
+
+    def reset(self):
+        # Reset all the required variables to start optimization again
+        # Reset the state of the environment to the initial state or the starting point from which optimization has to be done
+        self.reward = 0
+
+        # After resetting the environment, the current state has to be determined (observed state) and given to the agent
+        observedState = (np.zeros((1, self.history_size)),
+                         np.zeros((1, self.history_size)),
+                         np.zeros((1, self.history_size)), 
+                         np.zeros((1, self.history_size)), 
+                         np.zeros((1, self.history_size)))
+        return observedState
+
+    def step(self, action):
+        # Receive the action given by the agent
+        ''' Calculate the performance of the action suggested by the 
+        agent using a reward function and the observed state due to 
+        this action'''
+        ''' Cumulative reward is used here as all the jobs should be 
+        distributed optimally between the trucks. While testing, the 
+        best sequence of actions that resuted in the highest reward 
+        will be considered as the optimal distribution'''
+
+        observedState = (np.zeros((1, self.history_size)),
+                        np.zeros((1, self.history_size)),
+                        np.zeros((1, self.history_size)), 
+                        np.zeros((1, self.history_size)), 
+                        np.zeros((1, self.history_size)))
+        return observedState, self.reward, self.done, {}
