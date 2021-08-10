@@ -14,13 +14,15 @@ class BitrateSelection(gym.Env):
         self.history_size = 5
 
         # Tuple of (Loss, Delay, Delay-Interval, EMB, Sender's Rate)
-        self.observation_space = spaces.Tuple(spaces.Box(low = 0, high = 1, shape=(1, self.history_size)), # Loss
-                                                spaces.Box(low = 0, high = 1, shape=(1, self.history_size)), # Delay
-                                                spaces.Box(low = 0, high = 1, shape=(1, self.history_size)), # Delay-Interval
-                                                spaces.Box(low = 0, high = 1, shape=(1, self.history_size)), # EMB
-                                                spaces.Box(low = 0, high = 1, shape=(1, self.history_size))) # Sender's Rate
+        self.observation_space = spaces.Tuple(spaces.Box(low = 0, high = np.inf, shape=(1, self.history_size)), # Loss
+                                                spaces.Box(low = 0, high = np.inf, shape=(1, self.history_size)), # Delay (in ms)
+                                                spaces.Box(low = 0, high = np.inf, shape=(1, self.history_size)), # Delay-Interval
+                                                # spaces.Box(low = 0, high = np.inf, shape=(1, self.history_size)), # EMB
+                                                spaces.Box(low = 0, high = np.inf, shape=(1, self.history_size))) # Sender's Rate
 
         # Initialize all the variables that will be used
+        self.num_params = 4
+        self.params = np.zeros((1, self.num_params))
 
 
     def reset(self):
@@ -32,7 +34,7 @@ class BitrateSelection(gym.Env):
         observedState = (np.zeros((1, self.history_size)),
                          np.zeros((1, self.history_size)),
                          np.zeros((1, self.history_size)), 
-                         np.zeros((1, self.history_size)), 
+                         # np.zeros((1, self.history_size)), 
                          np.zeros((1, self.history_size)))
         return observedState
 
@@ -46,9 +48,12 @@ class BitrateSelection(gym.Env):
         best sequence of actions that resuted in the highest reward 
         will be considered as the optimal distribution'''
 
+        # qoe = self.params[0] * np.sum(throughput) - self.params[1] * np.sum(packet_loss_rate) - self.params[2] * np.sum(delay) - self.params[3] * np.sum(fluctuation_penalty)
+        # self.reward = self.reward + qoe
+
         observedState = (np.zeros((1, self.history_size)),
                         np.zeros((1, self.history_size)),
                         np.zeros((1, self.history_size)), 
-                        np.zeros((1, self.history_size)), 
+                        # np.zeros((1, self.history_size)), 
                         np.zeros((1, self.history_size)))
         return observedState, self.reward, self.done, {}
