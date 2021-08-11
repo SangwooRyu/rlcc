@@ -10,7 +10,27 @@ cd gymEnv
 pip install -e .
 ```
 
-## Referred article:
+## Design
+
+### Observation Space
+
+- Loss: [[0, inf)] * window_size
+
+- Delay: [[0, inf)] * window_size
+
+- Delay-Interval: [[0, inf)] * window_size
+
+- Sender's Rate: [[0, inf)] * window_size
+
+### Action Space
+
+- (LD, SD, HD)
+
+### Reward
+
+- QoE from OnRL paper
+
+## Referred article
 
 - https://medium.com/data-science-from-signify-research-eindhoven/what-why-and-how-to-build-a-custom-environment-using-openai-gym-for-reinforcement-learning-rl-76c951d75af3
 
