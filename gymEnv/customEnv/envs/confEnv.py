@@ -11,22 +11,33 @@ class confEnv(gym.Env):
         # They must be gym.spaces objects
         self.bitrateType = ['LD', 'SD', 'HD']
         self.action_space = spaces.Discrete(len(self.bitrateType))
+        self.num_observation_type = 5
         self.history_size = 5
 
         # Tuple of (Loss, Delay, Delay-Interval, EMB, Sender's Rate)
+        # row 0: Loss
+        # row 1: Delay (in ms)
+        # row 2: Delay-Interval
+        # row 3: Sender's Rate
+        self.observation_space = spaces.Box(low = 0, high = np.inf, shape=(self.num_observation_type, self.history_size))
+
+        '''
         self.observation_space = spaces.Tuple(spaces.Box(low = 0, high = np.inf, shape=(1, self.history_size)), # Loss
                                                 spaces.Box(low = 0, high = np.inf, shape=(1, self.history_size)), # Delay (in ms)
                                                 spaces.Box(low = 0, high = np.inf, shape=(1, self.history_size)), # Delay-Interval
                                                 # spaces.Box(low = 0, high = np.inf, shape=(1, self.history_size)), # EMB
                                                 spaces.Box(low = 0, high = np.inf, shape=(1, self.history_size))) # Sender's Rate
+        '''
        
         # Initialize all the variables that will be used
         self.num_params = 4
-        self.params = np.zeros((1, self.num_params))
+        self.params = np.zeros(self.num_params)
         self.params[0] = 50
         self.params[1] = 50
         self.params[2] = 10
         self.params[3] = 30
+
+        self.done = False
 
 
     def reset(self):
@@ -35,11 +46,7 @@ class confEnv(gym.Env):
         self.reward = 0
 
         # After resetting the environment, the current state has to be determined (observed state) and given to the agent
-        observedState = (np.zeros((1, self.history_size)),
-                         np.zeros((1, self.history_size)),
-                         np.zeros((1, self.history_size)), 
-                         # np.zeros((1, self.history_size)), 
-                         np.zeros((1, self.history_size)))
+        observedState = np.zeros((self.num_observation_type, self.history_size))
         return observedState
 
     def step(self, action):
@@ -59,10 +66,8 @@ class confEnv(gym.Env):
         # self.reward = self.reward + qoe
 
         # Step 3. Form new state
-        newState = (np.zeros((1, self.history_size)),
-                        np.zeros((1, self.history_size)),
-                        np.zeros((1, self.history_size)), 
-                        # np.zeros((1, self.history_size)), 
-                        np.zeros((1, self.history_size)))
+        newState = np.zeros((self.num_observation_type, self.history_size))
+
+        self.done=True
 
         return newState, self.reward, self.done, {}
