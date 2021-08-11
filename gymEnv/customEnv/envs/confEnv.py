@@ -2,11 +2,11 @@ import gym
 from gym import spaces
 import numpy as np
 
-class BitrateSelection(gym.Env):
+class confEnv(gym.Env):
     """Custom Environment that follows gym interface"""
 
     def __init__(self):
-        super(CustomEnv, self).__init__()
+        super(confEnv, self).__init__()
         # Define action and observation space
         # They must be gym.spaces objects
         self.bitrateType = ['LD', 'SD', 'HD']
@@ -19,7 +19,7 @@ class BitrateSelection(gym.Env):
                                                 spaces.Box(low = 0, high = np.inf, shape=(1, self.history_size)), # Delay-Interval
                                                 # spaces.Box(low = 0, high = np.inf, shape=(1, self.history_size)), # EMB
                                                 spaces.Box(low = 0, high = np.inf, shape=(1, self.history_size))) # Sender's Rate
-
+       
         # Initialize all the variables that will be used
         self.num_params = 4
         self.params = np.zeros((1, self.num_params))
@@ -64,5 +64,5 @@ class BitrateSelection(gym.Env):
                         np.zeros((1, self.history_size)), 
                         # np.zeros((1, self.history_size)), 
                         np.zeros((1, self.history_size)))
-                        
+
         return newState, self.reward, self.done, {}

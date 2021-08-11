@@ -5,9 +5,7 @@ Baseline for RL Congestion Controller
 ```shell
 conda env create -f environmnet.yml
 conda activate RL
-pip install gym
-cd gymEnv
-pip install -e .
+pip install -e gymEnv
 ```
 
 ## Referred article:

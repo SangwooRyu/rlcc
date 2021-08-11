@@ -7,7 +7,7 @@ from stable_baselines import PPO2
 
 # Training
 
-env = gym.make(r'confEnv') # the registered custom environment with gym
+env = gym.make('gymEnv:confEnv-v0') # the registered custom environment with gym
 env = DummyVecEnv([lambda: env]) # vectorization of the environment for running parallely on multiple cores, by default it is 1
 
 model = PPO2(MlpPolicy, env, verbose = 1) # create the model

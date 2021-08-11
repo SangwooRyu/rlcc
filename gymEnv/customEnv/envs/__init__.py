@@ -1,1 +1,1 @@
-from customEnv.envs.confEnv import BitrateSelection
+from customEnv.envs.confEnv import confEnv
