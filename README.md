@@ -12,13 +12,15 @@ pip install -e gymEnv
 
 ### Observation Space
 
-- Loss: [[0, inf)] * window_size
+Make spaces.Box with shape observation_type_number * history_size
 
-- Delay: [[0, inf)] * window_size
+- Loss: [[0, inf)] * history_size
 
-- Delay-Interval: [[0, inf)] * window_size
+- Delay: [[0, inf)] * history_size
 
-- Sender's Rate: [[0, inf)] * window_size
+- Delay-Interval: [[0, inf)] * history_size
+
+- Sender's Rate: [[0, inf)] * history_size
 
 ### Action Space
 
