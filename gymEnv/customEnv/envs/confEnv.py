@@ -23,6 +23,10 @@ class BitrateSelection(gym.Env):
         # Initialize all the variables that will be used
         self.num_params = 4
         self.params = np.zeros((1, self.num_params))
+        self.params[0] = 50
+        self.params[1] = 50
+        self.params[2] = 10
+        self.params[3] = 30
 
 
     def reset(self):
@@ -48,12 +52,17 @@ class BitrateSelection(gym.Env):
         best sequence of actions that resuted in the highest reward 
         will be considered as the optimal distribution'''
 
+        # Step 1. First send action to SFU server and receive throughput, loss rate, delay, ...
+
+        # Step 2. Calculate QoE and save it to self.reward
         # qoe = self.params[0] * np.sum(throughput) - self.params[1] * np.sum(packet_loss_rate) - self.params[2] * np.sum(delay) - self.params[3] * np.sum(fluctuation_penalty)
         # self.reward = self.reward + qoe
 
-        observedState = (np.zeros((1, self.history_size)),
+        # Step 3. Form new state
+        newState = (np.zeros((1, self.history_size)),
                         np.zeros((1, self.history_size)),
                         np.zeros((1, self.history_size)), 
                         # np.zeros((1, self.history_size)), 
                         np.zeros((1, self.history_size)))
-        return observedState, self.reward, self.done, {}
+                        
+        return newState, self.reward, self.done, {}
