@@ -37,6 +37,7 @@ class confEnv(gym.Env):
         self.params[2] = 10
         self.params[3] = 30
 
+        self.discount_factor = 0.9
         self.done = False
 
 
@@ -63,7 +64,7 @@ class confEnv(gym.Env):
 
         # Step 2. Calculate QoE and save it to self.reward
         # qoe = self.params[0] * np.sum(throughput) - self.params[1] * np.sum(packet_loss_rate) - self.params[2] * np.sum(delay) - self.params[3] * np.sum(fluctuation_penalty)
-        # self.reward = self.reward + qoe
+        # self.reward = self.discount_factor * self.reward + qoe
 
         # Step 3. Form new state
         newState = np.zeros((self.num_observation_type, self.history_size))
