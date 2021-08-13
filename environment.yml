@@ -12,6 +12,7 @@ dependencies:
   - tqdm=4.41.0
   - tensorflow-gpu==1.15
   - tensorflow-estimator==1.15.1
+  - mpi4py=3.1.0
   - pip=21.1.1
   - pip:
     - gym

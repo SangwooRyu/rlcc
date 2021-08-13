@@ -2,24 +2,34 @@ import gym # gym package
 import customEnv # package that has custom environment
 
 from stable_baselines.common.policies import MlpPolicy
-from stable_baselines.common.vec_env import DummyVecEnv
 from stable_baselines import PPO2
+from stable_baselines.gail import ExpertDataset
 
+from Dataloader import generate_expert_traj
+import numpy as np
 import argparse
 
 argp = argparse.ArgumentParser()
 argp.add_argument('function',
     help="Training or Testing",
-    choices=["train", "test"])
+    choices=["dataload", "pretrain", "train", "test"])
 args = argp.parse_args()
 
-print(args.function)
-
 env = gym.make('gymEnv:confEnv-v0') # the registered custom environment with gym
-env = DummyVecEnv([lambda: env]) # vectorization of the environment for running parallely on multiple cores, by default it is 1
+
+# Dataloading
+if args.function == 'dataload':
+    generate_expert_traj(env, './data/conf_data', './model/loaded_conf_data')
+
+# Pretraining
+elif args.function == 'pretrain':
+    pretrain_dataset = ExpertDataset(expert_path='./model/loaded_conf_data.npz', traj_limitation=1)
+    model = PPO2(MlpPolicy, env, verbose = 1) # create the model
+    model.pretrain(pretrain_dataset, n_epoches=1000)
+    model.save('./model/ConfOptimization_pretrained')
 
 # Training
-if args.function == 'train':
+elif args.function == 'train':
     model = PPO2(MlpPolicy, env, verbose = 1) # create the model
     model.learn(total_timesteps = 32000) # train the model for 32000 trajectory steps
     model.save(r'./model/ConfOptimization') # save the trained model
