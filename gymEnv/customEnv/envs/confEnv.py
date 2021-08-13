@@ -45,6 +45,7 @@ class confEnv(gym.Env):
         # Reset all the required variables to start optimization again
         # Reset the state of the environment to the initial state or the starting point from which optimization has to be done
         self.reward = 0
+        self.done = False
 
         # After resetting the environment, the current state has to be determined (observed state) and given to the agent
         observedState = np.zeros((self.num_observation_type, self.history_size))
@@ -69,6 +70,6 @@ class confEnv(gym.Env):
         # Step 3. Form new state
         newState = np.zeros((self.num_observation_type, self.history_size))
 
-        self.done=True
+        self.done = True
 
         return newState, self.reward, self.done, {}
