@@ -10,6 +10,16 @@ conda activate RL
 pip install -e gymEnv
 ```
 
+- Load Data
+```shell
+python main.py dataload
+```
+
+- Pretrain
+```shell
+python main.py pretrain
+```
+
 - Train
 ```shell
 python main.py train
@@ -40,7 +50,7 @@ Make spaces.Box with shape observation_type_number * history_size
 
 ### Reward
 
-- QoE from OnRL paper
+- QoE from [OnRL paper](https://dl.acm.org/doi/10.1145/3372224.3419186)
 
 ## Referred article
 
