@@ -4,6 +4,7 @@
 
 import os
 import warnings
+import json
 from typing import Dict
 
 import numpy as np
@@ -34,18 +35,66 @@ def generate_expert_traj(env, data_path, save_path):
 
     assert (isinstance(env.action_space, spaces.Box) or
             isinstance(env.action_space, spaces.Discrete)), "Action space type not supported"
+    
+    files = [f for f in os.listdir(data_path) if os.path.isfile(os.path.join(data_path, f))]
+    all_data = []
+    
+    for file in files:
+        full_path = data_path + '/' + file
+        with open(full_path, "r") as data_json:
+            data_obj = json.load(data_json)
+            all_data.append(data_obj)
 
-    # Check if we need to record images
+    '''
+    all_data = []
+    full_path = data_path + '/' + 'Spain_Static_587_20081_orange9.txt'
+
+    with open(full_path, "r") as data_json:
+            data_obj = json.load(data_json)
+            all_data.append(data_obj)
+
+    '''
+
+    refined_data=[]
+
+    for one_data in all_data:
+        peer_connections = one_data["PeerConnections"]
+        for key in peer_connections.keys():
+            streams = set()
+            for ssrc_key in peer_connections[key]["stats"].keys():
+                if ssrc_key.startswith("ssrc"):
+                    ssrc_name = ssrc_key.split('-', 1)[0]
+                    if json.loads(peer_connections[key]["stats"][ssrc_name + "-mediaType"]["values"])[0] == "video":
+                        streams.add(ssrc_name)
+
+            for stream in streams:
+                stats = peer_connections[key]["stats"]
+                delays = json.loads(stats[stream + "-googCurrentDelayMs"]["values"])
+                throughputs = json.loads(stats[stream + "-bitsReceivedPerSecond"]["values"])
+                packetLosses = json.loads(stats[stream + "-packetsLost"]["values"])
+                jitters = json.loads(stats[stream + "-googJitterBufferMs"]["values"])
+
+                throughputs[:] = [x / 1000000 if x is not None else 0.0 for x in throughputs]
+                delta_loss = [x - packetLosses[i - 1] if i > 0 else x for i, x in enumerate(packetLosses)]
+                episode = {}
+                episode['name'] = stream
+                episode['length'] = len(delays)
+                episode['delay'] = delays
+                episode['throughput'] = throughputs
+                episode['deltaLoss'] = delta_loss
+                episode['delayInterval'] = jitters
+                refined_data.append(episode)
+
+
+    # load observation space
     obs_space = env.observation_space
 
-    # define model and n_episodes
-    model = np.zeros((5, 5)) # load dataset from data_path
-    n_episodes = len(model) # number of sessions in model
+    n_episodes = len(refined_data)
 
     actions = []
     observations = []
     rewards = []
-    episode_returns = np.zeros((n_episodes,))
+    episode_returns = np.zeros(n_episodes)
     episode_starts = []
 
     ep_idx = 0
@@ -55,31 +104,61 @@ def generate_expert_traj(env, data_path, save_path):
     idx = 0
     ep_len = 0
 
+    params = [50, 50, 10, 30]
+
+    num_observation_type = obs_space.shape[0]
+    history_size = obs_space.shape[1]
+    current_obs = [[0.0] * history_size] * num_observation_type # array of queue, queue inserts in index 0 and pop in last index
+    next_obs = [[0.0] * history_size] * num_observation_type
+
     while ep_idx < n_episodes:
-        if ep_len == 0:
-            obs = model[ep_idx][0]['obs']
-        obs_ = obs
+        current_episode = refined_data[ep_idx]
+        obs_= np.zeros(num_observation_type * history_size)
+
+        next_obs[0].pop()
+        next_obs[0].insert(0, current_episode['deltaLoss'][ep_len]) # row 0: Loss
+        next_obs[1].pop()
+        next_obs[1].insert(0, current_episode['delay'][ep_len]) # row 1: Delay (in ms)
+        next_obs[2].pop()
+        next_obs[2].insert(0, current_episode['delayInterval'][ep_len]) # row 2: Delay-Interval
+        next_obs[3].pop()
+        next_obs[3].insert(0, current_episode['throughput'][ep_len]) # row 3: Sender's Rate
+
+        obs_ = current_obs[0] + current_obs[1] + current_obs[2] + current_obs[3]
+        next_obs_ = next_obs[0] + next_obs[1] + next_obs[2] + next_obs[3]
+        obs_ = np.array(obs_)
+        next_obs_ = np.array(next_obs_)
 
         observations.append(obs_)
+        reward = params[0] * np.sum(next_obs_[3 * history_size:4 * history_size]) - \
+                params[1] * np.sum(next_obs_[0 * history_size:1 * history_size]) - \
+                params[2] * np.sum(next_obs_[1 * history_size:2 * history_size]) - \
+                params[3] * np.sum(next_obs_[3 * history_size:4 * history_size] - obs_[3 * history_size:4 * history_size])
+        
+        action = 0
+        if next_obs[3][0] > 2:
+            action = 2
+        elif next_obs[3][0] > 1:
+            action = 1
+        else:
+            action = 0
 
-        action = model[ep_idx][ep_len]['action']
-        reward = model[ep_idx][ep_len]['reward'] # should calculate qoe manually using info from dataset (refer confEnv.py)
-        obs = model[ep_idx][ep_len + 1]['obs']
-        done = True if ep_len + 1 == len(model[ep_idx]) else False
+        done = True if ep_len + 1 == len(current_episode) else False
 
         actions.append(action)
         rewards.append(reward)
         episode_starts.append(done)
         reward_sum += reward
-        idx += 1
+        ep_len += 1
+        current_obs = next_obs
         if done:
             obs = env.reset()
-
+            current_obs = [[0.0] * history_size] * num_observation_type 
             episode_returns[ep_idx] = reward_sum
             reward_sum = 0.0
             ep_len = 0
             ep_idx += 1
-
+    
     if isinstance(env.observation_space, spaces.Box):
         observations = np.concatenate(observations).reshape((-1,) + env.observation_space.shape)
     elif isinstance(env.observation_space, spaces.Discrete):

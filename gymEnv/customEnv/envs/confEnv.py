@@ -11,7 +11,7 @@ class confEnv(gym.Env):
         # They must be gym.spaces objects
         self.bitrateType = ['LD', 'SD', 'HD']
         self.action_space = spaces.Discrete(len(self.bitrateType))
-        self.num_observation_type = 5
+        self.num_observation_type = 4
         self.history_size = 5
 
         # Tuple of (Loss, Delay, Delay-Interval, EMB, Sender's Rate)

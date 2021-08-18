@@ -19,7 +19,7 @@ env = gym.make('gymEnv:confEnv-v0') # the registered custom environment with gym
 
 # Dataloading
 if args.function == 'dataload':
-    generate_expert_traj(env, './data/conf_data', './model/loaded_conf_data')
+    generate_expert_traj(env, './data/MONROE', './model/loaded_conf_data')
 
 # Pretraining
 elif args.function == 'pretrain':
