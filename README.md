@@ -34,7 +34,7 @@ python main.py test
 
 ### Observation Space
 
-Make spaces.Box with shape observation_type_number * history_size
+Make spaces.Box 1d-array with size observation_type_number * history_size (because stable_baselines flattens input)
 
 - Loss: [[0, inf)] * history_size
 
