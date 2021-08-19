@@ -23,11 +23,14 @@ if __name__=='__main__':
 
     # Dataloading
     if args.function == 'dataload':
-        generate_expert_traj(env, './data/MONROE', './model/loaded_conf_data')
+        print("Loading training data..")
+        generate_expert_traj(env, './data/MONROE/train', './model/loaded_conf_data')
+        print("Loading testing data..")
+        generate_expert_traj(env, './data/MONROE/test', './model/loaded_conf_test_data')
 
     # Pretraining
     elif args.function == 'pretrain':
-        pretrain_dataset = ExpertDataset(expert_path='./model/loaded_conf_data.npz', traj_limitation=-1, batch_size=8)
+        pretrain_dataset = ExpertDataset(expert_path='./model/loaded_conf_data.npz', traj_limitation=-1)
         model = PPO2(MlpPolicy, env, verbose = 1) # create the model
         model.pretrain(pretrain_dataset, n_epochs=1000)
         model.save('./model/ConfOptimization_pretrained')
@@ -41,10 +44,17 @@ if __name__=='__main__':
 
     # Testing
     elif args.function == 'test':
-        model = PPO2.load(r'./model/ConfOptimization') # load the trained model
+        test_data = np.load('./model/loaded_conf_test_data.npz', allow_pickle=True)
+        traj_limit_idx = len(test_data['obs'])
+        observations = test_data['obs'][:traj_limit_idx]
+        actions = test_data['actions'][:traj_limit_idx]
+
+        model = PPO2.load(r'./model/ConfOptimization_pretrained') # load the trained model
         obs = env.reset() # manually reset the model
-        action, _states = model.predict(obs)
-        obs, reward, done, info = env.step(action)
+
+        for i, observation in enumerate(observations):
+            action, _states = model.predict(observation)
+            print('Predicted: ', action, ', Actual: ', actions[i])
 
     else:
         print("Wrong argument!")
