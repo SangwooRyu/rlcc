@@ -108,8 +108,21 @@ def generate_expert_traj(env, data_path, save_path):
 
     num_observation_type = 4
     history_size = 5
-    current_obs = [[0.0] * history_size] * num_observation_type # array of queue, queue inserts in index 0 and pop in last index
-    next_obs = [[0.0] * history_size] * num_observation_type
+
+    current_obs = []
+    next_obs = []
+
+    # To avoid making same reference list
+    for i in range(num_observation_type):
+        temp_1 = []
+        temp_2 = []
+        for j in range(history_size):
+            temp_1.append(0.0)
+            temp_2.append(0.0)
+        current_obs.append(temp_1)
+        next_obs.append(temp_2)
+    # current_obs = [[0.0] * history_size] * num_observation_type # array of queue, queue inserts in index 0 and pop in last index
+    # next_obs = [[0.0] * history_size] * num_observation_type
 
     while ep_idx < n_episodes:
         current_episode = refined_data[ep_idx]
@@ -149,15 +162,21 @@ def generate_expert_traj(env, data_path, save_path):
         episode_starts.append(done)
         reward_sum += reward
         ep_len += 1
-        current_obs = next_obs
+        current_obs = next_obs.copy()
         if done:
             obs = env.reset()
-            current_obs = [[0.0] * history_size] * num_observation_type 
+            # To avoid making same reference list
+            for i in range(num_observation_type):
+                temp_1 = []
+                for j in range(history_size):
+                    temp_1.append(0.0)
+                current_obs.append(temp_1)
+            
             episode_returns[ep_idx] = reward_sum
             reward_sum = 0.0
             ep_len = 0
             ep_idx += 1
-    
+
     if isinstance(env.observation_space, spaces.Box):
         observations = np.concatenate(observations).reshape((-1,) + env.observation_space.shape)
     elif isinstance(env.observation_space, spaces.Discrete):
