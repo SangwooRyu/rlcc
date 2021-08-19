@@ -19,7 +19,7 @@ class confEnv(gym.Env):
         # row 1: Delay (in ms)
         # row 2: Delay-Interval
         # row 3: Sender's Rate
-        self.observation_space = spaces.Box(low = 0, high = np.inf, shape=(self.num_observation_type, self.history_size))
+        self.observation_space = spaces.Box(low = 0, high = np.inf, shape=(self.num_observation_type * self.history_size,))
 
         '''
         self.observation_space = spaces.Tuple(spaces.Box(low = 0, high = np.inf, shape=(1, self.history_size)), # Loss
@@ -48,7 +48,7 @@ class confEnv(gym.Env):
         self.done = False
 
         # After resetting the environment, the current state has to be determined (observed state) and given to the agent
-        observedState = np.zeros((self.num_observation_type, self.history_size))
+        observedState = np.zeros((self.num_observation_type * self.history_size, ))
         return observedState
 
     def step(self, action):
@@ -68,7 +68,7 @@ class confEnv(gym.Env):
         # self.reward = self.discount_factor * self.reward + qoe
 
         # Step 3. Form new state
-        newState = np.zeros((self.num_observation_type, self.history_size))
+        newState = np.zeros((self.num_observation_type * self.history_size, ))
 
         self.done = True
 

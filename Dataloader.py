@@ -106,14 +106,13 @@ def generate_expert_traj(env, data_path, save_path):
 
     params = [50, 50, 10, 30]
 
-    num_observation_type = obs_space.shape[0]
-    history_size = obs_space.shape[1]
+    num_observation_type = 4
+    history_size = 5
     current_obs = [[0.0] * history_size] * num_observation_type # array of queue, queue inserts in index 0 and pop in last index
     next_obs = [[0.0] * history_size] * num_observation_type
 
     while ep_idx < n_episodes:
         current_episode = refined_data[ep_idx]
-        obs_= np.zeros(num_observation_type * history_size)
 
         next_obs[0].pop()
         next_obs[0].insert(0, current_episode['deltaLoss'][ep_len]) # row 0: Loss
@@ -130,10 +129,10 @@ def generate_expert_traj(env, data_path, save_path):
         next_obs_ = np.array(next_obs_)
 
         observations.append(obs_)
-        reward = params[0] * np.sum(next_obs_[3 * history_size:4 * history_size]) - \
-                params[1] * np.sum(next_obs_[0 * history_size:1 * history_size]) - \
-                params[2] * np.sum(next_obs_[1 * history_size:2 * history_size]) - \
-                params[3] * np.sum(next_obs_[3 * history_size:4 * history_size] - obs_[3 * history_size:4 * history_size])
+        reward = params[0] * np.sum(next_obs_[3]) - \
+                params[1] * np.sum(next_obs_[0]) - \
+                params[2] * np.sum(next_obs_[1]) - \
+                params[3] * np.sum(next_obs_[3] - obs_[3])
         
         action = 0
         if next_obs[3][0] > 2:
