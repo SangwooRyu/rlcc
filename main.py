@@ -8,6 +8,7 @@ from stable_baselines.gail import ExpertDataset
 
 from Dataloader import generate_expert_traj
 import numpy as np
+import matplotlib.pyplot as plt
 import argparse
 
 if __name__=='__main__':
@@ -37,7 +38,7 @@ if __name__=='__main__':
 
     # Training
     elif args.function == 'train':
-        model = PPO2(MlpPolicy, env, verbose = 1) # create the model
+        model = PPO2(MlpPolicy, env, verbose = 1, tensorboard_log="./model/log/ppo2_conf_train_tensorboard/") # create the model
         model.learn(total_timesteps = 32000) # train the model for 32000 trajectory steps
         model.save(r'./model/ConfOptimization') # save the trained model
         del model # to delete the local copy of the model
@@ -48,13 +49,62 @@ if __name__=='__main__':
         traj_limit_idx = len(test_data['obs'])
         observations = test_data['obs'][:traj_limit_idx]
         actions = test_data['actions'][:traj_limit_idx]
+        episode_starts = test_data['episode_starts'][:traj_limit_idx]
 
         model = PPO2.load(r'./model/ConfOptimization_pretrained') # load the trained model
         obs = env.reset() # manually reset the model
 
+        predicted_action = []
+        accuracy = 0
+        num_episodes = 0
+
         for i, observation in enumerate(observations):
             action, _states = model.predict(observation)
-            print('Predicted: ', action, ', Actual: ', actions[i])
+            predicted_action.append(action)
+            if action == actions[i][0]:
+                accuracy += 1
+            if episode_starts[i]:
+                num_episodes += 1
+            # print('Predicted: ', action, ', Actual: ', actions[i])
+
+        accuracy = 100 * (accuracy / len(predicted_action))
+        print('Accuracy: ', accuracy)
+
+        x = range(0, len(observations))
+        y_loss = []
+        y_delay = []
+        y_delayInterval = []
+        y_senderRate = []
+
+        for observation in observations:
+            # print(observation)
+            y_loss.append(observation[0])
+            y_delay.append(observation[5])
+            y_delayInterval.append(observation[10])
+            y_senderRate.append(observation[15])
+
+        plt.subplot(4, 1, 1)
+        plt.plot(x, y_loss, 'r')
+        plt.plot(x, predicted_action, 'k')
+        plt.title('Loss and Predicted Action')
+
+        plt.subplot(4, 1, 2)
+        plt.plot(x, y_delay, 'r')
+        plt.plot(x, predicted_action, 'k')
+        plt.title('Delay and Predicted Action')
+
+        plt.subplot(4, 1, 3)
+        plt.plot(x, y_delayInterval, 'b')
+        plt.plot(x, predicted_action, 'k')
+        plt.title('Delay Interval and Predicted Action')
+
+        plt.subplot(4, 1, 4)
+        plt.plot(x, y_senderRate, 'c')
+        plt.plot(x, predicted_action, 'k')
+        plt.title('Sender\'s Rate and Predicted Action')
+
+        plt.tight_layout()
+        plt.show()
 
     else:
         print("Wrong argument!")
