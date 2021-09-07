@@ -30,6 +30,13 @@ python main.py train
 python main.py test
 ```
 
+- Test Server
+```shell
+# This runs an API server that gets current observation and returns selected action (POST method)
+python server.py
+```
+
+
 ## Design
 
 ### Observation Space
