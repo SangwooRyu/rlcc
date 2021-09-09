@@ -6,7 +6,7 @@ from stable_baselines.common.policies import MlpPolicy
 from stable_baselines import PPO2
 from stable_baselines.gail import ExpertDataset
 
-from Dataloader import generate_expert_traj
+from VmeetingDataloader import generate_expert_traj
 import numpy as np
 import matplotlib.pyplot as plt
 import argparse
@@ -25,9 +25,9 @@ if __name__=='__main__':
     # Dataloading
     if args.function == 'dataload':
         print("Loading training data..")
-        generate_expert_traj(env, './data/MONROE/train', './model/loaded_conf_data')
-        print("Loading testing data..")
-        generate_expert_traj(env, './data/MONROE/test', './model/loaded_conf_test_data')
+        generate_expert_traj(env, './data/Vmeeting', './model/loaded_conf_data')
+        # print("Loading testing data..")
+        # generate_expert_traj(env, './data/MONROE/test', './model/loaded_conf_test_data')
 
     # Pretraining
     elif args.function == 'pretrain':
