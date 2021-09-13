@@ -1,7 +1,7 @@
 # I brought function generate_expert_traj() from https://github.com/hill-a/stable-baselines/blob/master/stable_baselines/gail/dataset/record_expert.py
 # Change code for using personal dataset
 
-
+import copy
 import os
 import warnings
 import json
@@ -172,15 +172,20 @@ def generate_expert_traj(env, data_path, save_path):
                 episode_starts.append(done)
                 reward_sum += reward
                 ep_len += 1
-                current_obs = next_obs.copy()
+                current_obs = copy.deepcopy(next_obs)
                 if done:
                     obs = env.reset()
+                    current_obs = []
+                    next_obs = []
                     # To avoid making same reference list
                     for i in range(num_observation_type):
                         temp_1 = []
+                        temp_2 = []
                         for j in range(history_size):
                             temp_1.append(0.0)
+                            temp_2.append(0.0)
                         current_obs.append(temp_1)
+                        next_obs.append(temp_2)
                     
                     episode_returns[ep_idx] = reward_sum
                     reward_sum = 0.0
@@ -212,7 +217,7 @@ def generate_expert_traj(env, data_path, save_path):
         'episode_starts': episode_starts
     }
 
-    print(numpy_dict)
+    # print(numpy_dict)
 
     for key, val in numpy_dict.items():
         print(key, val.shape)
