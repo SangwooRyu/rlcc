@@ -145,7 +145,7 @@ def generate_expert_traj(env, data_path, save_path):
         reward = params[0] * np.sum(next_obs_[3]) - \
                 params[1] * np.sum(next_obs_[0]) - \
                 params[2] * np.sum(next_obs_[1]) - \
-                params[3] * np.sum(next_obs_[3] - obs_[3])
+                params[3] * np.sum(np.absolute(next_obs_[3] - obs_[3]))
         
         action = 0
         if next_obs[3][0] > 2:
