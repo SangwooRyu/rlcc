@@ -9,15 +9,24 @@ class confEnv(gym.Env):
         super(confEnv, self).__init__()
         # Define action and observation space
         # They must be gym.spaces objects
-        self.bitrateType = ['LD', 'SD', 'HD']
+        '''
+        type: (framerate, bitrate, temporal_id, spatial_id, height)
+        0: (7.5, 80482.0, 0, 0, 180)
+        1: (15.0, 106405.0, 1, 0, 180)
+        2: (30.0, 146312.0, 2, 0, 180)
+        8: (7.5, 245104.0, 0, 1, 360)
+        9: (15.0, 323888.0, 1, 1, 360)
+        10: (30.0, 447091.0, 2, 1, 360)
+        '''
+        self.bitrateType = [0, 1, 2, 8, 9, 10]
         self.action_space = spaces.Discrete(len(self.bitrateType))
         self.num_observation_type = 4
         self.history_size = 5
 
-        # Tuple of (Loss, Delay, Delay-Interval, EMB, Sender's Rate)
+        # Array of (Loss, Delay, Jitter, Sender's Rate)
         # row 0: Loss
         # row 1: Delay (in ms)
-        # row 2: Delay-Interval
+        # row 2: Jitter
         # row 3: Sender's Rate
         self.observation_space = spaces.Box(low = 0, high = np.inf, shape=(self.num_observation_type * self.history_size,))
 

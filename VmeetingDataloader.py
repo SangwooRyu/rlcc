@@ -47,6 +47,7 @@ def generate_expert_traj(env, data_path, save_path):
 
     current_timestamp = 0
     ongoing_conference = []
+    n_episodes = 0
 
     while(True):
         if str(current_timestamp) not in data_obj:
@@ -84,7 +85,7 @@ def generate_expert_traj(env, data_path, save_path):
                 
                 data_per_session[conf_id][participant]['length'] += 1
                 data_per_session[conf_id][participant]['delay'].append(current_participants[participant]['round_trip_time_ms'])
-                data_per_session[conf_id][participant]['availableBW'].append(current_participants[participant]['Summary']['Available_BW'])
+                data_per_session[conf_id][participant]['availableBW'].append(current_participants[participant]['Summary']['Available_BW'] / 1000000) # in Mbps
                 data_per_session[conf_id][participant]['jitter'].append(current_participants[participant]['jitter_ms'])
                 data_per_session[conf_id][participant]['packetReceived'].append(current_participants[participant]['pkt_received'])
                 data_per_session[conf_id][participant]['packetLoss'].append(current_participants[participant]['pkt_lost'])
@@ -92,6 +93,7 @@ def generate_expert_traj(env, data_path, save_path):
 
                 for other in data_per_session[conf_id][participant]['participantInScreen']:
                     if other not in data_per_session[conf_id][participant]['selectedBitrate']:
+                        n_episodes += 1
                         data_per_session[conf_id][participant]['selectedBitrate'][other] = []
                     target = {}
                     target['target_quality'] = current_participants[participant]['Allocations'][other]['target']['target_quality']
@@ -101,46 +103,10 @@ def generate_expert_traj(env, data_path, save_path):
                     target['target_temporal_id'] = current_participants[participant]['Allocations'][other]['target']['target_temporal_id']
                     data_per_session[conf_id][participant]['selectedBitrate'][other].append(target)
 
-        
-    print(data_per_session)
-
-    return
-
-    refined_data=[]
-
-    for one_data in all_data:
-        peer_connections = one_data["PeerConnections"]
-        for key in peer_connections.keys():
-            streams = set()
-            for ssrc_key in peer_connections[key]["stats"].keys():
-                if ssrc_key.startswith("ssrc"):
-                    ssrc_name = ssrc_key.split('-', 1)[0]
-                    if json.loads(peer_connections[key]["stats"][ssrc_name + "-mediaType"]["values"])[0] == "video":
-                        streams.add(ssrc_name)
-
-            for stream in streams:
-                stats = peer_connections[key]["stats"]
-                delays = json.loads(stats[stream + "-googCurrentDelayMs"]["values"])
-                throughputs = json.loads(stats[stream + "-bitsReceivedPerSecond"]["values"])
-                packetLosses = json.loads(stats[stream + "-packetsLost"]["values"])
-                jitters = json.loads(stats[stream + "-googJitterBufferMs"]["values"])
-
-                throughputs[:] = [x / 1000000 if x is not None else 0.0 for x in throughputs]
-                delta_loss = [x - packetLosses[i - 1] if i > 0 else x for i, x in enumerate(packetLosses)]
-                episode = {}
-                episode['name'] = stream
-                episode['length'] = len(delays)
-                episode['delay'] = delays
-                episode['throughput'] = throughputs
-                episode['deltaLoss'] = delta_loss
-                episode['delayInterval'] = jitters
-                refined_data.append(episode)
-
+    # print(data_per_session)
 
     # load observation space
     obs_space = env.observation_space
-
-    n_episodes = len(refined_data)
 
     actions = []
     observations = []
@@ -172,61 +138,56 @@ def generate_expert_traj(env, data_path, save_path):
             temp_2.append(0.0)
         current_obs.append(temp_1)
         next_obs.append(temp_2)
-    # current_obs = [[0.0] * history_size] * num_observation_type # array of queue, queue inserts in index 0 and pop in last index
-    # next_obs = [[0.0] * history_size] * num_observation_type
 
-    while ep_idx < n_episodes:
-        current_episode = refined_data[ep_idx]
+    for conf in data_per_session:
+        for host in data_per_session[conf]:
+            for participant in data_per_session[conf][host]['participantInScreen']:
+                current_episode = data_per_session[conf][host]
 
-        next_obs[0].pop()
-        next_obs[0].insert(0, current_episode['deltaLoss'][ep_len]) # row 0: Loss
-        next_obs[1].pop()
-        next_obs[1].insert(0, current_episode['delay'][ep_len]) # row 1: Delay (in ms)
-        next_obs[2].pop()
-        next_obs[2].insert(0, current_episode['delayInterval'][ep_len]) # row 2: Delay-Interval
-        next_obs[3].pop()
-        next_obs[3].insert(0, current_episode['throughput'][ep_len]) # row 3: Sender's Rate
+                next_obs[0].pop()
+                next_obs[0].insert(0, current_episode['packetLoss'][ep_len] / (current_episode['packetReceived'][ep_len] + current_episode['packetLoss'][ep_len])) # row 0: Packet Loss Rate
+                next_obs[1].pop()
+                next_obs[1].insert(0, current_episode['delay'][ep_len]) # row 1: Delay (in ms)
+                next_obs[2].pop()
+                next_obs[2].insert(0, current_episode['jitter'][ep_len]) # row 2: Jitter
+                next_obs[3].pop()
+                next_obs[3].insert(0, current_episode['availableBW'][ep_len]) # row 3: Sender's Rate
 
-        obs_ = current_obs[0] + current_obs[1] + current_obs[2] + current_obs[3]
-        next_obs_ = next_obs[0] + next_obs[1] + next_obs[2] + next_obs[3]
-        obs_ = np.array(obs_)
-        next_obs_ = np.array(next_obs_)
+                obs_ = current_obs[0] + current_obs[1] + current_obs[2] + current_obs[3]
+                next_obs_ = next_obs[0] + next_obs[1] + next_obs[2] + next_obs[3]
+                obs_ = np.array(obs_)
+                next_obs_ = np.array(next_obs_)
 
-        observations.append(obs_)
-        reward = params[0] * np.sum(next_obs_[3]) - \
-                params[1] * np.sum(next_obs_[0]) - \
-                params[2] * np.sum(next_obs_[1]) - \
-                params[3] * np.sum(next_obs_[3] - obs_[3])
-        
-        action = 0
-        if next_obs[3][0] > 2:
-            action = 2
-        elif next_obs[3][0] > 1:
-            action = 1
-        else:
-            action = 0
+                observations.append(obs_)
+                reward = params[0] * np.sum(next_obs_[3]) - \
+                        params[1] * np.sum(next_obs_[0]) - \
+                        params[2] * np.sum(next_obs_[1]) - \
+                        params[3] * np.sum(next_obs_[3] - obs_[3])
 
-        done = True if ep_len + 1 == len(current_episode) else False
+                action = 0 if ep_len == 0 else env.bitrateType.index(current_episode['selectedBitrate'][participant][ep_len - 1]['target_quality'])
 
-        actions.append(action)
-        rewards.append(reward)
-        episode_starts.append(done)
-        reward_sum += reward
-        ep_len += 1
-        current_obs = next_obs.copy()
-        if done:
-            obs = env.reset()
-            # To avoid making same reference list
-            for i in range(num_observation_type):
-                temp_1 = []
-                for j in range(history_size):
-                    temp_1.append(0.0)
-                current_obs.append(temp_1)
-            
-            episode_returns[ep_idx] = reward_sum
-            reward_sum = 0.0
-            ep_len = 0
-            ep_idx += 1
+                done = True if ep_len + 1 == current_episode['length'] else False
+
+                actions.append(action)
+                rewards.append(reward)
+                episode_starts.append(done)
+                reward_sum += reward
+                ep_len += 1
+                current_obs = next_obs.copy()
+                if done:
+                    obs = env.reset()
+                    # To avoid making same reference list
+                    for i in range(num_observation_type):
+                        temp_1 = []
+                        for j in range(history_size):
+                            temp_1.append(0.0)
+                        current_obs.append(temp_1)
+                    
+                    episode_returns[ep_idx] = reward_sum
+                    reward_sum = 0.0
+                    ep_len = 0
+                    ep_idx += 1
+
 
     if isinstance(env.observation_space, spaces.Box):
         observations = np.concatenate(observations).reshape((-1,) + env.observation_space.shape)
@@ -251,6 +212,8 @@ def generate_expert_traj(env, data_path, save_path):
         'episode_returns': episode_returns,
         'episode_starts': episode_starts
     }
+
+    print(numpy_dict)
 
     for key, val in numpy_dict.items():
         print(key, val.shape)
