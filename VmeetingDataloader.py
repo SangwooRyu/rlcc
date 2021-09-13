@@ -70,6 +70,7 @@ def generate_expert_traj(env, data_path, save_path):
             if conf_id not in data_per_session:
                 data_per_session[conf_id] = {}
             current_participants = currentObj[conf_id]
+
             for participant in current_participants:
                 if participant not in data_per_session[conf_id]:
                     episode = {}
@@ -81,20 +82,29 @@ def generate_expert_traj(env, data_path, save_path):
                     episode['packetLoss'] = []
                     episode['participantInScreen'] = []
                     episode['selectedBitrate'] = {} # 참가자 별로 저장
+                    episode['allocatedBandwidth'] = {} # 참가자 별로 저장
                     data_per_session[conf_id][participant] = episode
-                
+
                 data_per_session[conf_id][participant]['length'] += 1
                 data_per_session[conf_id][participant]['delay'].append(current_participants[participant]['round_trip_time_ms'])
-                data_per_session[conf_id][participant]['availableBW'].append(current_participants[participant]['Summary']['Available_BW'] / 1000000) # in Mbps
+                # data_per_session[conf_id][participant]['availableBW'].append(current_participants[participant]['Summary']['Available_BW'] / 1000000) # in Mbps
                 data_per_session[conf_id][participant]['jitter'].append(current_participants[participant]['jitter_ms'])
                 data_per_session[conf_id][participant]['packetReceived'].append(current_participants[participant]['pkt_received'])
                 data_per_session[conf_id][participant]['packetLoss'].append(current_participants[participant]['pkt_lost'])
                 data_per_session[conf_id][participant]['participantInScreen'] = list(current_participants[participant]["Allocations"].keys())
 
+                bandwidth_allocate = {}
+                isSpeakerView = False
+                dominantSpeaker = None
+                dominantBitrate = 0
                 for other in data_per_session[conf_id][participant]['participantInScreen']:
                     if other not in data_per_session[conf_id][participant]['selectedBitrate']:
                         n_episodes += 1
                         data_per_session[conf_id][participant]['selectedBitrate'][other] = []
+                        data_per_session[conf_id][participant]['allocatedBandwidth'][other] = []
+                    if other not in bandwidth_allocate:
+                        bandwidth_allocate[other] = {}
+
                     target = {}
                     target['target_quality'] = current_participants[participant]['Allocations'][other]['target']['target_quality']
                     target['target_spatial_id'] = current_participants[participant]['Allocations'][other]['target']['target_spatial_id']
@@ -102,6 +112,35 @@ def generate_expert_traj(env, data_path, save_path):
                     target['target_height'] = current_participants[participant]['Allocations'][other]['target']['target_height']
                     target['target_temporal_id'] = current_participants[participant]['Allocations'][other]['target']['target_temporal_id']
                     data_per_session[conf_id][participant]['selectedBitrate'][other].append(target)
+                      
+                    bandwidth_allocate[other]['ideal_quality'] = current_participants[participant]['Allocations'][other]['ideal']['ideal_quality']
+                    bandwidth_allocate[other]['ideal_height'] = current_participants[participant]['Allocations'][other]['ideal']['ideal_height']
+
+                    # to check tile view or speaker view
+                    if bandwidth_allocate[other]['ideal_height'] == 720:
+                        isSpeakerView = True
+                        dominantSpeaker = other
+                        dominantBitrate = env.layerInfo[str(bandwidth_allocate[dominantSpeaker]['ideal_quality'])]['bitrate']
+                
+                # Bandwidth Allocation
+                num_partcipants_in_screen = len(data_per_session[conf_id][participant]['participantInScreen'])
+                for other in data_per_session[conf_id][participant]['participantInScreen']:     
+                    allocated_bandwidth = 0  
+
+                    if isSpeakerView:
+                        if other == dominantSpeaker:
+                            allocated_bandwidth = current_participants[participant]['Summary']['Available_BW'] / 1000000
+                            if current_participants[participant]['Summary']['Available_BW'] > dominantBitrate:
+                                allocated_bandwidth = dominantBitrate / 1000000
+                        else:
+                            allocated_bandwidth = 0
+                            if current_participants[participant]['Summary']['Available_BW'] > dominantBitrate:
+                                allocated_bandwidth = ((current_participants[participant]['Summary']['Available_BW'] - dominantBitrate) / num_partcipants_in_screen) / 1000000
+                    else:
+                        allocated_bandwidth = (current_participants[participant]['Summary']['Available_BW'] / num_partcipants_in_screen) / 1000000       # in Mbps
+                    
+                    data_per_session[conf_id][participant]['allocatedBandwidth'][other].append(allocated_bandwidth)
+
 
     # print(data_per_session)
 
@@ -150,7 +189,7 @@ def generate_expert_traj(env, data_path, save_path):
                 next_obs[2].pop()
                 next_obs[2].insert(0, current_episode['jitter'][ep_len]) # row 2: Jitter
                 next_obs[3].pop()
-                next_obs[3].insert(0, current_episode['availableBW'][ep_len]) # row 3: Sender's Rate
+                next_obs[3].insert(0, current_episode['allocatedBandwidth'][participant][ep_len]) # row 3: Sender's Rate
 
                 obs_ = current_obs[0] + current_obs[1] + current_obs[2] + current_obs[3]
                 next_obs_ = next_obs[0] + next_obs[1] + next_obs[2] + next_obs[3]
@@ -163,7 +202,7 @@ def generate_expert_traj(env, data_path, save_path):
                         params[2] * np.sum(next_obs_[1]) - \
                         params[3] * np.sum(np.absolute(next_obs_[3] - obs_[3]))
 
-                action = 0 if ep_len == 0 else env.bitrateType.index(current_episode['selectedBitrate'][participant][ep_len - 1]['target_quality'])
+                action = 0 if ep_len == 0 else env.layerType.index(current_episode['selectedBitrate'][participant][ep_len - 1]['target_quality'])
 
                 done = True if ep_len + 1 == current_episode['length'] else False
 
