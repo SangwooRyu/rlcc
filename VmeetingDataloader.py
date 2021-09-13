@@ -121,10 +121,9 @@ def generate_expert_traj(env, data_path, save_path):
     idx = 0
     ep_len = 0
 
-    params = [50, 50, 10, 30]
-
-    num_observation_type = 4
-    history_size = 5
+    params = env.params.copy()
+    num_observation_type = env.num_observation_type
+    history_size = env.history_size
 
     current_obs = []
     next_obs = []
