@@ -47,13 +47,13 @@ Make spaces.Box 1d-array with size observation_type_number * history_size (becau
 
 - Delay: [[0, inf)] * history_size
 
-- Delay-Interval: [[0, inf)] * history_size
+- Jitter: [[0, inf)] * history_size
 
 - Sender's Rate: [[0, inf)] * history_size
 
 ### Action Space
 
-- (LD, SD, HD)
+- [0, 1, 2, 8, 9, 10], layer index from JVB
 
 ### Reward
 
