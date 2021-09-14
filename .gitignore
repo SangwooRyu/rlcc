@@ -130,4 +130,5 @@ dmypy.json
 
 # custom
 /data/MONROE
+/data/Vmeeting
 /model

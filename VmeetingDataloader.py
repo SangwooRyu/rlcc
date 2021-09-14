@@ -38,22 +38,27 @@ def generate_expert_traj(env, data_path, save_path):
 
 
     data_per_session = {}
-    data_path = data_path + '/' + 'Vmeeting_data.json'
+    # data_path = data_path + '/' + 'Vmeeting_data_1.json'
 
+    data_arr = []
     with open(data_path, "r") as data_json:
-        data_obj = json.load(data_json)
-    
-    # print(data_obj)
+        for line in data_json:
+            one_line = json.loads(line)
+            key = list(one_line.keys())[0]
+            data_arr.append(one_line[key])
+        
+    # with open(data_path, "r") as data_json:
+    #     data_obj = json.load(data_json)
 
     current_timestamp = 0
     ongoing_conference = []
     n_episodes = 0
 
     while(True):
-        if str(current_timestamp) not in data_obj:
+        if len(data_arr) <= current_timestamp:
             break
 
-        currentObj = data_obj[str(current_timestamp)]
+        currentObj = data_arr[current_timestamp]
         current_timestamp += 1
 
         # add new conference in ongoing_conference
@@ -120,7 +125,8 @@ def generate_expert_traj(env, data_path, save_path):
                     if bandwidth_allocate[other]['ideal_height'] == 720:
                         isSpeakerView = True
                         dominantSpeaker = other
-                        dominantBitrate = env.layerInfo[str(bandwidth_allocate[dominantSpeaker]['ideal_quality'])]['bitrate']
+                        dominantBitrate = current_participants[participant]["Layers"][other][str(bandwidth_allocate[dominantSpeaker]['ideal_quality'])]['bitrate']
+                        # dominantBitrate = env.layerInfo[str(bandwidth_allocate[dominantSpeaker]['ideal_quality'])]['bitrate']
                 
                 # Bandwidth Allocation
                 num_partcipants_in_screen = len(data_per_session[conf_id][participant]['participantInScreen'])
@@ -181,55 +187,61 @@ def generate_expert_traj(env, data_path, save_path):
         for host in data_per_session[conf]:
             for participant in data_per_session[conf][host]['participantInScreen']:
                 current_episode = data_per_session[conf][host]
+                length_candidate = np.array([current_episode['length'], len(current_episode['allocatedBandwidth'][participant]), len(current_episode['selectedBitrate'][participant])])
+                safe_ep_len = np.min(length_candidate)
 
-                next_obs[0].pop()
-                next_obs[0].insert(0, current_episode['packetLoss'][ep_len] / (current_episode['packetReceived'][ep_len] + current_episode['packetLoss'][ep_len])) # row 0: Packet Loss Rate
-                next_obs[1].pop()
-                next_obs[1].insert(0, current_episode['delay'][ep_len]) # row 1: Delay (in ms)
-                next_obs[2].pop()
-                next_obs[2].insert(0, current_episode['jitter'][ep_len]) # row 2: Jitter
-                next_obs[3].pop()
-                next_obs[3].insert(0, current_episode['allocatedBandwidth'][participant][ep_len]) # row 3: Sender's Rate
+                for ep_len in range(0, safe_ep_len):
+                    next_obs[0].pop()
+                    next_obs[0].insert(0, current_episode['packetLoss'][ep_len] / (current_episode['packetReceived'][ep_len] + current_episode['packetLoss'][ep_len])) # row 0: Packet Loss Rate
+                    next_obs[1].pop()
+                    next_obs[1].insert(0, current_episode['delay'][ep_len]) # row 1: Delay (in ms)
+                    next_obs[2].pop()
+                    next_obs[2].insert(0, current_episode['jitter'][ep_len]) # row 2: Jitter
+                    next_obs[3].pop()
+                    next_obs[3].insert(0, current_episode['allocatedBandwidth'][participant][ep_len]) # row 3: Sender's Rate
 
-                obs_ = current_obs[0] + current_obs[1] + current_obs[2] + current_obs[3]
-                next_obs_ = next_obs[0] + next_obs[1] + next_obs[2] + next_obs[3]
-                obs_ = np.array(obs_)
-                next_obs_ = np.array(next_obs_)
+                    obs_ = current_obs[0] + current_obs[1] + current_obs[2] + current_obs[3]
+                    next_obs_ = next_obs[0] + next_obs[1] + next_obs[2] + next_obs[3]
+                    obs_ = np.array(obs_)
+                    next_obs_ = np.array(next_obs_)
 
-                observations.append(obs_)
-                reward = params[0] * np.sum(next_obs_[3]) - \
-                        params[1] * np.sum(next_obs_[0]) - \
-                        params[2] * np.sum(next_obs_[1]) - \
-                        params[3] * np.sum(np.absolute(next_obs_[3] - obs_[3]))
+                    observations.append(obs_)
+                    reward = params[0] * np.sum(next_obs_[3]) - \
+                            params[1] * np.sum(next_obs_[0]) - \
+                            params[2] * np.sum(next_obs_[1]) - \
+                            params[3] * np.sum(np.absolute(next_obs_[3] - obs_[3]))
 
-                action = 0 if ep_len == 0 else env.layerType.index(current_episode['selectedBitrate'][participant][ep_len - 1]['target_quality'])
+                    # print(ep_len - 1)
+                    action = 0
+                    if current_episode['selectedBitrate'][participant][ep_len - 1]['target_quality'] in env.layerType:
+                        action = env.layerType.index(current_episode['selectedBitrate'][participant][ep_len - 1]['target_quality'])
 
-                done = True if ep_len + 1 == current_episode['length'] else False
+                    done = True if ep_len == safe_ep_len - 1 else False
 
-                actions.append(action)
-                rewards.append(reward)
-                episode_starts.append(done)
-                reward_sum += reward
-                ep_len += 1
-                current_obs = copy.deepcopy(next_obs)
-                if done:
-                    obs = env.reset()
-                    current_obs = []
-                    next_obs = []
-                    # To avoid making same reference list
-                    for i in range(num_observation_type):
-                        temp_1 = []
-                        temp_2 = []
-                        for j in range(history_size):
-                            temp_1.append(0.0)
-                            temp_2.append(0.0)
-                        current_obs.append(temp_1)
-                        next_obs.append(temp_2)
-                    
-                    episode_returns[ep_idx] = reward_sum
-                    reward_sum = 0.0
-                    ep_len = 0
-                    ep_idx += 1
+                    actions.append(action)
+                    rewards.append(reward)
+                    episode_starts.append(done)
+                    reward_sum += reward
+                    ep_len += 1
+                    current_obs = copy.deepcopy(next_obs)
+
+                obs = env.reset()
+                current_obs = []
+                next_obs = []
+                # To avoid making same reference list
+                for i in range(num_observation_type):
+                    temp_1 = []
+                    temp_2 = []
+                    for j in range(history_size):
+                        temp_1.append(0.0)
+                        temp_2.append(0.0)
+                    current_obs.append(temp_1)
+                    next_obs.append(temp_2)
+                
+                episode_returns[ep_idx] = reward_sum
+                reward_sum = 0.0
+                # ep_len = 0
+                ep_idx += 1
 
 
     if isinstance(env.observation_space, spaces.Box):

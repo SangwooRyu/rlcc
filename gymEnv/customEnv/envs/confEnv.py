@@ -18,51 +18,7 @@ class confEnv(gym.Env):
         9: (15.0, 323888.0, 1, 1, 360)
         10: (30.0, 447091.0, 2, 1, 360)
         '''
-        self.layerType = [0, 1, 2, 8, 9, 10]
-        self.layerInfo = {
-            "0":{
-                "framerate":7.5,
-                "bitrate":80482.0,
-                "temporal_id":0,
-                "spatial_id":0,
-                "height":180
-            },
-            "1":{
-                "framerate":15.0,
-                "bitrate":106405.0,
-                "temporal_id":1,
-                "spatial_id":0,
-                "height":180
-            },
-            "2":{
-                "framerate":30.0,
-                "bitrate":146312.0,
-                "temporal_id":2,
-                "spatial_id":0,
-                "height":180
-            },
-            "8":{
-                "framerate":7.5,
-                "bitrate":245104.0,
-                "temporal_id":0,
-                "spatial_id":1,
-                "height":360
-            },
-            "9":{
-                "framerate":15.0,
-                "bitrate":323888.0,
-                "temporal_id":1,
-                "spatial_id":1,
-                "height":360
-            },
-            "10":{
-                "framerate":30.0,
-                "bitrate":447091.0,
-                "temporal_id":2,
-                "spatial_id":1,
-                "height":360
-            }
-        }
+        self.layerType = [0, 1, 2, 8, 9, 10, 16, 17, 18]
         self.action_space = spaces.Discrete(len(self.layerType))
         self.num_observation_type = 4
         self.history_size = 5

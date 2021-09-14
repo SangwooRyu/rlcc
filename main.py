@@ -25,9 +25,9 @@ if __name__=='__main__':
     # Dataloading
     if args.function == 'dataload':
         print("Loading training data..")
-        generate_expert_traj(env, './data/Vmeeting', './model/loaded_conf_data')
-        # print("Loading testing data..")
-        # generate_expert_traj(env, './data/MONROE/test', './model/loaded_conf_test_data')
+        generate_expert_traj(env, './data/Vmeeting/Vmeeting_data_1.json', './model/loaded_conf_data')
+        print("Loading testing data..")
+        generate_expert_traj(env, './data/Vmeeting/Vmeeting_data_2_test.json', './model/loaded_conf_test_data')
 
     # Pretraining
     elif args.function == 'pretrain':
@@ -86,12 +86,12 @@ if __name__=='__main__':
         def plot_state_and_action(subplot_size, x, y1, y2, y1_label, y2_label, y1_color, y2_color, title):
             ax1 = plt.subplot(subplot_size[0], subplot_size[1], subplot_size[2])
             ax1.set_ylabel(y1_label, color=y1_color)
-            ax1.plot(x, y1, y1_color)
+            ax1.plot(x, y1, color=y1_color, linewidth=1)
             ax1.tick_params(axis='y', labelcolor=y1_color)
 
             ax2 = ax1.twinx()
             ax2.set_ylabel(y2_label, color=y2_color)
-            ax2.plot(x, y2, y2_color)
+            ax2.plot(x, y2, color=y2_color, linewidth=0.5)
             ax2.tick_params(axis='y', labelcolor=y2_color)
 
             plt.title(title)
