@@ -18,7 +18,7 @@ def set_parameter_requires_grad(model, feature_extracting):
             param.requires_grad = False
 
 data_cfgs = {"name": "Vmeeting", "num_classes": 9, "dir":"./data/DL20"}
-train_cfgs = {"batch_size": 2, "lr": 0.001}
+train_cfgs = {"batch_size": 1, "lr": 0.001}
 
 ### load small version of ResNet
 # model = Small_ResNet(BasicBlock, [3, 3, 3], num_classes=data_cfgs['num_classes']).to('cuda')
@@ -157,21 +157,41 @@ def print_test_accuracy(model, test_loader):
       100. * np.sum(class_correct) / np.sum(class_total),
       np.sum(class_correct), np.sum(class_total)))
 
+class LabelSmoothing(nn.Module):
+    """NLL loss with label smoothing.
+    """
+    def __init__(self, smoothing=0.0):
+        """Constructor for the LabelSmoothing module.
+        :param smoothing: label smoothing factor
+        """
+        super(LabelSmoothing, self).__init__()
+        self.confidence = 1.0 - smoothing
+        self.smoothing = smoothing
+
+    def forward(self, x, target):
+        logprobs = torch.nn.functional.log_softmax(x, dim=-1)
+        nll_loss = -logprobs.gather(dim=-1, index=target.unsqueeze(1))
+        nll_loss = nll_loss.squeeze(1)
+        smooth_loss = -logprobs.mean(dim=-1)
+        loss = self.confidence * nll_loss + self.smoothing * smooth_loss
+        return loss.mean()
+
 model = Net()
 model = model.to('cuda')
 
-num_epochs = 100
+num_epochs = 500
 patience = 15
 
 ### define Adam optimizer: one of the popular optimizers in Deep Learning community
 optimizer = torch.optim.Adam(filter(lambda p: p.requires_grad, model.parameters()), train_cfgs["lr"], eps=1e-6, weight_decay=0.0001)
 
 ### define loss function for classification
-criterion = nn.CrossEntropyLoss()
+# criterion = nn.CrossEntropyLoss()
+criterion = LabelSmoothing(smoothing = 0.3)
 
-# final_model, train_losses, valid_losses= train_model(model, optimizer, criterion, patience, num_epochs)
-model.load_state_dict(torch.load('bestmodel.pt'))
-final_model = model
+final_model, train_losses, valid_losses= train_model(model, optimizer, criterion, patience, num_epochs)
+# model.load_state_dict(torch.load('bestmodel.pt'))
+# final_model = model
 print_test_accuracy(final_model, test_loader)
 
 
