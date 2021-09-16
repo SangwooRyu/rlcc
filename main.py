@@ -25,7 +25,7 @@ if __name__=='__main__':
     # Dataloading
     if args.function == 'dataload':
         print("Loading training data..")
-        generate_expert_traj(env, './data/Vmeeting/Vmeeting_data_1.json', './model/loaded_conf_data')
+        generate_expert_traj(env, './data/Vmeeting/Vmeeting_data.json', './model/loaded_conf_data')
         print("Loading testing data..")
         generate_expert_traj(env, './data/Vmeeting/Vmeeting_data_2_test.json', './model/loaded_conf_test_data')
 
