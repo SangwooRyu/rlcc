@@ -28,7 +28,6 @@ MAX_EP_LEN = 100
 env = gym.make('gymEnv:confEnv-v0') # the registered custom environment with gym
 N_S = env.observation_space.shape[0]
 N_A = env.action_space.n
-gnet = None
 
 class A3C(nn.Module):
     def __init__(self, s_dim, a_dim):
@@ -91,8 +90,8 @@ class Worker(mp.Process):
         print(f'Running {self.name}')
 
     def train(self, new_state, qoe, failure):
-        if self.total_step % 10 == 0:
-            print(f'Worker {self.name} is training in step {self.total_step}')
+        # if self.total_step % 10 == 0:
+        #     print(f'Worker {self.name} is training in step {self.total_step}')
 
         if self.ep_len > MAX_EP_LEN or failure:
             done = True
@@ -139,6 +138,7 @@ args = parser.parse_args()
 app = Flask(__name__)
 api = Api(app)
 
+gnet = None
 res_queue = None
 
 pw_mapping = {}
