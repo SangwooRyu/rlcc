@@ -133,6 +133,8 @@ class Worker(mp.Process):
 parser = argparse.ArgumentParser(description='RL Server')
 parser.add_argument('--numParticipant', type=int, default=4, metavar='N',
                     help='number of worker (same as number of participant)')
+parser.add_argument('--pretrained',
+                    help='load existing model')
 args = parser.parse_args()
 
 app = Flask(__name__)
@@ -195,6 +197,10 @@ if __name__ == "__main__":
 
     gnet = A3C(N_S, N_A)
     gnet.share_memory()
+
+    if args.pretrained:
+        gnet.load_state_dict(torch.load(args.pretrained))
+
     opt = SharedAdam(gnet.parameters(), lr=1e-4, betas=(0.92, 0.999))      # global optimizer
     global_ep, global_ep_r, res_queue = mp.Value('i', 0), mp.Value('d', 0.), mp.Queue()
 
