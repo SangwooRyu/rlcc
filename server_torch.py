@@ -23,10 +23,12 @@ os.environ["OMP_NUM_THREADS"] = "1"
 UPDATE_GLOBAL_ITER = 5
 GAMMA = 0.9
 MAX_EP = 3000
+MAX_EP_LEN = 100
 
 env = gym.make('gymEnv:confEnv-v0') # the registered custom environment with gym
 N_S = env.observation_space.shape[0]
 N_A = env.action_space.n
+gnet = None
 
 class A3C(nn.Module):
     def __init__(self, s_dim, a_dim):
@@ -76,28 +78,58 @@ class Worker(mp.Process):
         self.gnet, self.opt = gnet, opt
         self.lnet = A3C(N_S, N_A)           # local network
         self.env = gym.make('gymEnv:confEnv-v0').unwrapped
+        self.curr_s = self.env.reset()
+        self.total_step = 1
+        self.buffer_a = []
+        self.buffer_s = []
+        self.buffer_r = []
+        self.ep_r = 0.
+        self.ep_len = 0
+        self.prev_action = 0
 
     def run(self):
         print(f'Running {self.name}')
 
-    def train(self):
-        print('Want to train')
-        self.res_queue.put(None)
+    def train(self, new_state, qoe, failure):
+        if self.total_step % 10 == 0:
+            print(f'Worker {self.name} is training in step {self.total_step}')
+
+        if self.ep_len > MAX_EP_LEN or failure:
+            done = True
+
+        if done: r = -100
+        self.ep_r += r
+
+        self.buffer_a.append(self.prev_action)
+        self.buffer_s.append(new_state)
+        self.buffer_r.append(qoe)
+        
+        if self.total_step % UPDATE_GLOBAL_ITER == 0 or done:
+            # sync
+            push_and_pull(self.opt, self.lnet, self.gnet, done, new_state, self.buffer_s, self.buffer_a, self.buffer_r, GAMMA)
+            self.buffer_s, self.buffer_a, self.buffer_r = [], [], []
+
+            if done:  # done and print information
+                record(self.g_ep, self.g_ep_r, self.ep_r, self.res_queue, self.name)
+                self.curr_s = self.env.reset()
+                self.ep_r = 0
+                self.ep_len = 0
+
+        # self.curr_s = new_state
+        self.total_step += 1
+        self.ep_len += 1
+
+        predicted_action = self.lnet.choose_action(v_wrap(new_state[None, :]))
+        
+        return predicted_action
+
         # TODO
         # receive current state and calculate QoE and update model (if prev exist)
         # return new action with updated model
 
+    def safeTerminate(self):
+        self.res_queue.put(None)
 
-'''
-res = []                    # record episode reward to plot
-while True:
-    r = res_queue.get()
-    if r is not None:
-        res.append(r)
-    else:
-        break
-[w.join() for w in workers]
-'''
 
 parser = argparse.ArgumentParser(description='RL Server')
 parser.add_argument('--numParticipant', type=int, default=4, metavar='N',
@@ -126,15 +158,17 @@ class Trainer(Resource):
             print('All worker is assigned!')
 
         current_worker = pw_mapping[whoami]
-        workers[current_worker].train()
+        next_action = workers[current_worker].train()
 
         return {
-            'assigned_worker': pw_mapping[whoami]
+            'assigned_worker': pw_mapping[whoami],
+            'next_action' : next_action
         }
 
 @api.route('/terminate')
 class Terminater(Resource):
     def get(self):
+        [w.safeTerminate() for w in workers]
         res = []
         while True:
             if res_queue is not None:
@@ -149,6 +183,8 @@ class Terminater(Resource):
         [w.join() for w in workers]
         pw_mapping = {}
         empty_workers = [i for i in range(args.numParticipant)]
+
+        torch.save(gnet.state_dict(), './model/globalmodel.pt')
         return {
             'result': res
         }
