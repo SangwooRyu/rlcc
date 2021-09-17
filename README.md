@@ -10,30 +10,10 @@ conda activate RL
 pip install -e gymEnv
 ```
 
-- Load Data
+- Training Server
 ```shell
-python main.py dataload
-```
-
-- Pretrain
-```shell
-python main.py pretrain
-```
-
-- Train
-```shell
-python main.py train
-```
-
-- Test
-```shell
-python main.py test
-```
-
-- Test Server
-```shell
-# This runs an API server that gets current observation and returns selected action (POST method)
-python server.py
+# This runs an API server that gets current observation, trains model, and returns selected action (POST method)
+python server_torch.py --numParticipant=4 --pretrained='MODEL_PATH'
 ```
 
 
