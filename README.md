@@ -6,7 +6,7 @@ Baseline for RL Congestion Controller
 
 ```shell
 conda env create -f environmnet.yml
-conda activate RL
+conda activate torch
 pip install -e gymEnv
 ```
 
@@ -33,7 +33,7 @@ Make spaces.Box 1d-array with size observation_type_number * history_size (becau
 
 ### Action Space
 
-- [0, 1, 2, 8, 9, 10], layer index from JVB
+- [0, 1, 2, 8, 9, 10, 16, 17, 18], layer index from JVB
 
 ### Reward
 
@@ -44,3 +44,5 @@ Make spaces.Box 1d-array with size observation_type_number * history_size (becau
 - https://medium.com/data-science-from-signify-research-eindhoven/what-why-and-how-to-build-a-custom-environment-using-openai-gym-for-reinforcement-learning-rl-76c951d75af3
 
 - https://towardsdatascience.com/beginners-guide-to-custom-environments-in-openai-s-gym-989371673952
+
+- https://github.com/MorvanZhou/pytorch-A3C
