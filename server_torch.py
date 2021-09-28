@@ -24,10 +24,12 @@ UPDATE_GLOBAL_ITER = 5
 GAMMA = 0.9
 MAX_EP = 3000
 MAX_EP_LEN = 100
+LONG_MAX = 9223372036854775807
 
 env = gym.make('gymEnv:confEnv-v0') # the registered custom environment with gym
 N_S = env.observation_space.shape[0]
 N_A = env.action_space.n
+params = env.params.copy()
 
 class A3C(nn.Module):
     def __init__(self, s_dim, a_dim):
@@ -84,7 +86,7 @@ class Worker(mp.Process):
         self.buffer_r = []
         self.ep_r = 0.
         self.ep_len = 0
-        self.prev_action = 0
+        self.prev_action = np.int64(0)
 
     def run(self):
         print(f'Running {self.name}')
@@ -93,11 +95,12 @@ class Worker(mp.Process):
         # if self.total_step % 10 == 0:
         #     print(f'Worker {self.name} is training in step {self.total_step}')
 
+        done = False
         if self.ep_len > MAX_EP_LEN or failure:
             done = True
 
-        if done: r = -100
-        self.ep_r += r
+        if done: qoe = -100
+        self.ep_r += qoe
 
         self.buffer_a.append(self.prev_action)
         self.buffer_s.append(new_state)
@@ -119,6 +122,7 @@ class Worker(mp.Process):
         self.ep_len += 1
 
         predicted_action = self.lnet.choose_action(v_wrap(new_state[None, :]))
+        self.prev_action = predicted_action
         
         return predicted_action
 
@@ -143,6 +147,7 @@ api = Api(app)
 gnet = None
 res_queue = None
 
+all_data = {}
 pw_mapping = {}
 workers = []
 empty_workers = []
@@ -150,22 +155,65 @@ empty_workers = []
 @api.route('/train')
 class Trainer(Resource):
     def post(self):
-        # print(request.json)
-        whoami = request.json.get('whoami')
+        data = request.json
+        whoami = list(data.keys())[0]
+        plist = list(data[whoami].keys())
+        dividedBW = (data[whoami]['Summary']['Available_BW'] / 1000000) / (len(plist) - 1) # in Mbps
+        if data[whoami]['Summary']['Available_BW'] == LONG_MAX:
+            dividedBW = 5.0
+
+        if whoami not in all_data:
+            all_data[whoami] = {}
+
+        for p in plist:
+            if p == "Summary":
+                continue
+            if p not in all_data[whoami]:
+                all_data[whoami][p] = {}
+                all_data[whoami][p]['delay'] = [0.0, 0.0, 0.0, 0.0, 0.0] # queue, 0번이 head
+                all_data[whoami][p]['bandwidth'] = [0.0, 0.0, 0.0, 0.0, 0.0]
+                all_data[whoami][p]['jitter'] = [0.0, 0.0, 0.0, 0.0, 0.0]
+                all_data[whoami][p]['packetLoss'] = [0.0, 0.0, 0.0, 0.0, 0.0]
+            
+            all_data[whoami][p]['delay'].insert(0, data[whoami][p]['round_trip_time_ms'])
+            all_data[whoami][p]['delay'].pop()
+            all_data[whoami][p]['prev_bandwidthSum'] = sum(all_data[whoami][p]['bandwidth'])
+            all_data[whoami][p]['bandwidth'].insert(0, dividedBW)
+            all_data[whoami][p]['bandwidth'].pop()     
+            all_data[whoami][p]['jitter'].insert(0, data[whoami][p]['jitter_ms'])
+            all_data[whoami][p]['jitter'].pop()                   
+            all_data[whoami][p]['packetLoss'].insert(0, 0 if data[whoami][p]['pkt_received'] == 0 else (data[whoami][p]['pkt_lost'] / data[whoami][p]['pkt_received']))
+            all_data[whoami][p]['packetLoss'].pop()
+
         if whoami not in pw_mapping:
-            pw_mapping[whoami] = empty_workers.pop(0)
-        print(f'Participant {whoami} mapped to Worker {pw_mapping[whoami]}')
+            pw_mapping[whoami] = {}
 
-        if len(pw_mapping) == args.numParticipant:
-            print('All worker is assigned!')
+        for p in plist:
+            if p == "Summary":
+                continue
+            if p not in pw_mapping[whoami]:
+                pw_mapping[whoami][p] = empty_workers.pop(0)
+                print(f'Sender {whoami} & Receiver {p} mapped to Worker {pw_mapping[whoami][p]}')
 
-        current_worker = pw_mapping[whoami]
-        next_action = workers[current_worker].train()
+        if len(pw_mapping) == args.numParticipant * (args.numParticipant - 1):
+                print('All workers are assigned!')
 
-        return {
-            'assigned_worker': pw_mapping[whoami],
-            'next_action' : next_action
-        }
+        return_obj = {}
+        for p in plist:
+            if p == "Summary":
+                continue
+            reward_qoe = params[0] * sum(all_data[whoami][p]['bandwidth']) - \
+                            params[1] * sum(all_data[whoami][p]['packetLoss']) - \
+                            params[2] * sum(all_data[whoami][p]['delay']) - \
+                            params[3] * abs(sum(all_data[whoami][p]['bandwidth']) - all_data[whoami][p]['prev_bandwidthSum'])
+            new_state = all_data[whoami][p]['packetLoss'] + all_data[whoami][p]['delay'] + all_data[whoami][p]['jitter'] + all_data[whoami][p]['bandwidth']
+            new_state_ = np.array(new_state)
+            failure = True if reward_qoe < 0 else False
+            current_worker = pw_mapping[whoami][p]
+            next_action = workers[current_worker].train(new_state_, reward_qoe, failure) # train(self, new_state, qoe, failure)
+            return_obj[p] = int(next_action)           
+
+        return return_obj
 
 @api.route('/terminate')
 class Terminater(Resource):
@@ -184,7 +232,7 @@ class Terminater(Resource):
                 break
         [w.join() for w in workers]
         pw_mapping = {}
-        empty_workers = [i for i in range(args.numParticipant)]
+        empty_workers = [i for i in range(args.numParticipant * (args.numParticipant - 1))]
 
         torch.save(gnet.state_dict(), './model/globalmodel.pt')
         return {
@@ -192,11 +240,19 @@ class Terminater(Resource):
         }
 
 
+@api.route('/predict')
+class Predicter(Resource):
+    def post(self):
+        return {
+            'action': 3
+        }
+
 @api.route('/hello')
 class Hello(Resource):
     def get(self):
             return {
-                'hello': 'world' 
+                'hello': 'world' ,
+                'action': 3
             }
 
 if __name__ == "__main__":
@@ -211,8 +267,8 @@ if __name__ == "__main__":
     opt = SharedAdam(gnet.parameters(), lr=1e-4, betas=(0.92, 0.999))      # global optimizer
     global_ep, global_ep_r, res_queue = mp.Value('i', 0), mp.Value('d', 0.), mp.Queue()
 
-    workers = [Worker(gnet, opt, global_ep, global_ep_r, res_queue, i) for i in range(args.numParticipant)]
-    empty_workers = [i for i in range(args.numParticipant)]
+    workers = [Worker(gnet, opt, global_ep, global_ep_r, res_queue, i) for i in range(args.numParticipant * (args.numParticipant - 1))]
+    empty_workers = [i for i in range(args.numParticipant * (args.numParticipant - 1))]
     [w.start() for w in workers]
 
     app.run(debug=True, host='0.0.0.0', port=9005)
