@@ -117,7 +117,7 @@ class Worker(mp.Process):
                 self.ep_r = 0
                 self.ep_len = 0
 
-        # self.curr_s = new_state
+        self.curr_s = new_state
         self.total_step += 1
         self.ep_len += 1
 
@@ -243,6 +243,7 @@ class Terminater(Resource):
 @api.route('/predict')
 class Predicter(Resource):
     def post(self):
+        # predicted_action = gnet.choose_action(v_wrap(new_state[None, :]))
         return {
             'action': 3
         }
@@ -251,7 +252,7 @@ class Predicter(Resource):
 class Hello(Resource):
     def get(self):
             return {
-                'hello': 'world' ,
+                'hello': 'world',
                 'action': 3
             }
 
