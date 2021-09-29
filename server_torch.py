@@ -211,15 +211,15 @@ class Trainer(Resource):
             new_state_ = np.array(new_state)
             failure = True if reward_qoe < 0 else False
             current_worker = pw_mapping[whoami][p]
-            next_action_idx = workers[current_worker].train(new_state_, reward_qoe, failure) # train(self, new_state, qoe, failure)
-            next_action = env.layerType[int(next_action_idx)]
+            next_action_idx = int(workers[current_worker].train(new_state_, reward_qoe, failure)) # train(self, new_state, qoe, failure)
+            next_action = env.layerType[next_action_idx]
             while next_action_idx > 0:
                 if str(next_action) in data[whoami][p]["layers"]:
                     break
                 else:
                     next_action_idx -= 1
-                    next_action = env.layerType[int(next_action_idx)]
-            return_obj[p] = int(next_action_idx)           
+                    next_action = env.layerType[next_action_idx]
+            return_obj[p] = next_action_idx        
 
         return return_obj
 
