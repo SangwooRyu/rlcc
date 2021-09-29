@@ -1,0 +1,148 @@
+from multiprocessing import Process, freeze_support
+
+from flask import Flask, request
+from flask_restx import Api, Resource
+
+import argparse
+import os
+import time
+import gym
+import numpy as np
+import customEnv # package that has custom environment
+
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+
+env = gym.make('gymEnv:confEnv-v0') # the registered custom environment with gym
+N_S = env.observation_space.shape[0]
+N_A = env.action_space.n
+params = env.params.copy()
+
+class A3C(nn.Module):
+    def __init__(self, s_dim, a_dim):
+        super(A3C, self).__init__()
+        self.s_dim = s_dim
+        self.a_dim = a_dim
+        self.pi1 = nn.Linear(s_dim, 128)
+        self.pi2 = nn.Linear(128, a_dim)
+        self.v1 = nn.Linear(s_dim, 128)
+        self.v2 = nn.Linear(128, 1)
+        set_init([self.pi1, self.pi2, self.v1, self.v2])
+        self.distribution = torch.distributions.Categorical
+
+    def forward(self, x):
+        pi1 = torch.tanh(self.pi1(x))
+        logits = self.pi2(pi1)
+        v1 = torch.tanh(self.v1(x))
+        values = self.v2(v1)
+        return logits, values
+
+    def choose_action(self, s):
+        self.eval()
+        logits, _ = self.forward(s)
+        prob = F.softmax(logits, dim=1).data
+        m = self.distribution(prob)
+        return m.sample().numpy()[0]
+
+    def loss_func(self, s, a, v_t):
+        self.train()
+        logits, values = self.forward(s)
+        td = v_t - values
+        c_loss = td.pow(2)
+        
+        probs = F.softmax(logits, dim=1)
+        m = self.distribution(probs)
+        exp_v = m.log_prob(a) * td.detach().squeeze()
+        a_loss = -exp_v
+        total_loss = (c_loss + a_loss).mean()
+        return total_loss
+
+
+parser = argparse.ArgumentParser(description='RL Predict Server')
+parser.add_argument('--model',
+                    help='load model')
+args = parser.parse_args()
+
+app = Flask(__name__)
+api = Api(app)
+
+gnet = None
+res_queue = None
+
+all_data = {}
+
+
+@api.route('/predict')
+class Predicter(Resource):
+    def post(self):
+        data = request.json
+        whoami = list(data.keys())[0]
+        plist = list(data[whoami].keys())
+        dividedBW = (data[whoami]['Summary']['Available_BW'] / 1000000) / (len(plist) - 1) # in Mbps
+        if data[whoami]['Summary']['Available_BW'] == LONG_MAX:
+            dividedBW = 5.0
+
+        if whoami not in all_data:
+            all_data[whoami] = {}
+
+        for p in plist:
+            if p == "Summary":
+                continue
+            if p not in all_data[whoami]:
+                all_data[whoami][p] = {}
+                all_data[whoami][p]['delay'] = [0.0, 0.0, 0.0, 0.0, 0.0] # queue, 0번이 head
+                all_data[whoami][p]['bandwidth'] = [0.0, 0.0, 0.0, 0.0, 0.0]
+                all_data[whoami][p]['throughput'] = [0.0, 0.0, 0.0, 0.0, 0.0]
+                all_data[whoami][p]['jitter'] = [0.0, 0.0, 0.0, 0.0, 0.0]
+                all_data[whoami][p]['packetLoss'] = [0.0, 0.0, 0.0, 0.0, 0.0]
+            
+            all_data[whoami][p]['delay'].insert(0, data[whoami][p]['round_trip_time_ms'])
+            all_data[whoami][p]['delay'].pop()
+            all_data[whoami][p]['bandwidth'].insert(0, dividedBW)
+            all_data[whoami][p]['bandwidth'].pop()
+            all_data[whoami][p]['prev_throughputSum'] = sum(all_data[whoami][p]['throughput'])
+            target_idx = data[whoami][p]['Allocations']['target']['target_quality']
+            all_data[whoami][p]['throughput'].insert(0,  data[whoami][p]['layers'][str(target_idx)]['bitrate'] / 1000000)
+            all_data[whoami][p]['throughput'].pop()          
+            all_data[whoami][p]['jitter'].insert(0, data[whoami][p]['jitter_ms'])
+            all_data[whoami][p]['jitter'].pop()                   
+            all_data[whoami][p]['packetLoss'].insert(0, 0 if data[whoami][p]['pkt_received'] == 0 else (data[whoami][p]['pkt_lost'] / data[whoami][p]['pkt_received']))
+            all_data[whoami][p]['packetLoss'].pop()
+
+        for p in plist:
+            if p == "Summary":
+                continue
+
+        return_obj = {}
+        for p in plist:
+            if p == "Summary":
+                continue
+            next_action_idx = int(gnet.choose_action(v_wrap(new_state[None, :]))) # train(self, new_state, qoe, failure)
+            next_action = env.layerType[next_action_idx]
+            while next_action_idx > 0:
+                if str(next_action) in data[whoami][p]["layers"]:
+                    break
+                else:
+                    next_action_idx -= 1
+                    next_action = env.layerType[next_action_idx]
+            return_obj[p] = next_action_idx        
+
+        return return_obj
+
+        # predicted_action = gnet.choose_action(v_wrap(new_state[None, :]))
+        return {
+            'action': 3
+        }
+
+
+if __name__ == "__main__":
+    freeze_support()
+
+    gnet = A3C(N_S, N_A)
+    gnet.share_memory()
+
+    gnet.load_state_dict(torch.load(args.model))
+
+    app.run(debug=True, host='0.0.0.0', port=9005)

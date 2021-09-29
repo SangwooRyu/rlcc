@@ -43,7 +43,7 @@ class confEnv(gym.Env):
         self.params = np.zeros(self.num_params)
         self.params[0] = 50
         self.params[1] = 50
-        self.params[2] = 10
+        self.params[2] = 1
         self.params[3] = 30
 
         self.discount_factor = 0.9

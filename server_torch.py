@@ -23,7 +23,7 @@ from shared_adam import SharedAdam
 os.environ["OMP_NUM_THREADS"] = "1"
 UPDATE_GLOBAL_ITER = 5
 GAMMA = 0.9
-MAX_EP = 3000
+MAX_EP = 5000
 MAX_EP_LEN = 100
 LONG_MAX = 9223372036854775807
 
@@ -173,14 +173,18 @@ class Trainer(Resource):
                 all_data[whoami][p] = {}
                 all_data[whoami][p]['delay'] = [0.0, 0.0, 0.0, 0.0, 0.0] # queue, 0번이 head
                 all_data[whoami][p]['bandwidth'] = [0.0, 0.0, 0.0, 0.0, 0.0]
+                all_data[whoami][p]['throughput'] = [0.0, 0.0, 0.0, 0.0, 0.0]
                 all_data[whoami][p]['jitter'] = [0.0, 0.0, 0.0, 0.0, 0.0]
                 all_data[whoami][p]['packetLoss'] = [0.0, 0.0, 0.0, 0.0, 0.0]
             
             all_data[whoami][p]['delay'].insert(0, data[whoami][p]['round_trip_time_ms'])
             all_data[whoami][p]['delay'].pop()
-            all_data[whoami][p]['prev_bandwidthSum'] = sum(all_data[whoami][p]['bandwidth'])
             all_data[whoami][p]['bandwidth'].insert(0, dividedBW)
-            all_data[whoami][p]['bandwidth'].pop()     
+            all_data[whoami][p]['bandwidth'].pop()
+            all_data[whoami][p]['prev_throughputSum'] = sum(all_data[whoami][p]['throughput'])
+            target_idx = data[whoami][p]['Allocations']['target']['target_quality']
+            all_data[whoami][p]['throughput'].insert(0,  data[whoami][p]['layers'][str(target_idx)]['bitrate'] / 1000000)
+            all_data[whoami][p]['throughput'].pop()          
             all_data[whoami][p]['jitter'].insert(0, data[whoami][p]['jitter_ms'])
             all_data[whoami][p]['jitter'].pop()                   
             all_data[whoami][p]['packetLoss'].insert(0, 0 if data[whoami][p]['pkt_received'] == 0 else (data[whoami][p]['pkt_lost'] / data[whoami][p]['pkt_received']))
@@ -203,13 +207,20 @@ class Trainer(Resource):
         for p in plist:
             if p == "Summary":
                 continue
-            reward_qoe = params[0] * sum(all_data[whoami][p]['bandwidth']) - \
+            reward_qoe = params[0] * sum(all_data[whoami][p]['throughput']) - \
                             params[1] * sum(all_data[whoami][p]['packetLoss']) - \
                             params[2] * sum(all_data[whoami][p]['delay']) - \
-                            params[3] * abs(sum(all_data[whoami][p]['bandwidth']) - all_data[whoami][p]['prev_bandwidthSum'])
+                            params[3] * abs(sum(all_data[whoami][p]['throughput']) - all_data[whoami][p]['prev_throughputSum'])
             new_state = all_data[whoami][p]['packetLoss'] + all_data[whoami][p]['delay'] + all_data[whoami][p]['jitter'] + all_data[whoami][p]['bandwidth']
             new_state_ = np.array(new_state)
-            failure = True if reward_qoe < 0 else False
+            sum1 = sum(all_data[whoami][p]['throughput'])
+            sum2 = sum(all_data[whoami][p]['packetLoss'])
+            sum3 = sum(all_data[whoami][p]['delay'])
+            sum4 = abs(sum(all_data[whoami][p]['throughput']) - all_data[whoami][p]['prev_throughputSum'])
+            print(f'Current State QoE Function is {params[0]} * {sum1} - {params[1]} * {sum2} - {params[2]} * {sum3} - {params[3]} * {sum4}')
+            print(f'Current State QoE is {reward_qoe}')
+            # failure = True if reward_qoe < 0 else False
+            failure = False
             current_worker = pw_mapping[whoami][p]
             next_action_idx = int(workers[current_worker].train(new_state_, reward_qoe, failure)) # train(self, new_state, qoe, failure)
             next_action = env.layerType[next_action_idx]
@@ -245,6 +256,12 @@ class Terminater(Resource):
         timestr = time.strftime("%Y%m%d-%H%M%S")
 
         torch.save(gnet.state_dict(), './model/globalmodel_' + timestr + '.pt')
+
+        resfile = open('./result/qoe_' + timestr + '.txt', "w")
+        for element in res:
+            resfile.write(str(element) + "\n")
+        resfile.close()
+
         return {
             'result': res
         }
@@ -254,6 +271,24 @@ class Saver(Resource):
     def get(self):
         timestr = time.strftime("%Y%m%d-%H%M%S")
         torch.save(gnet.state_dict(), './model/globalmodel_' + timestr + '.pt')
+
+        res = []
+        while True:
+            if res_queue is not None:
+                r = res_queue.get()
+            else:
+                break
+
+            if r is not None:
+                res.append(r)
+            else:
+                break
+
+        resfile = open('./result/qoe_' + timestr + '.txt', "w")
+        for element in res:
+            resfile.write(str(element) + "\n")
+        resfile.close()
+        
         return {
             'result': 1
         }
