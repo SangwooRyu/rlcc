@@ -7,6 +7,7 @@ from flask_restx import Api, Resource
 
 import argparse
 import os
+import time
 import gym
 import numpy as np
 import customEnv # package that has custom environment
@@ -234,9 +235,20 @@ class Terminater(Resource):
         pw_mapping = {}
         empty_workers = [i for i in range(args.numParticipant * (args.numParticipant - 1))]
 
-        torch.save(gnet.state_dict(), './model/globalmodel.pt')
+        timestr = time.strftime("%Y%m%d-%H%M%S")
+
+        torch.save(gnet.state_dict(), './model/globalmodel_' + timestr + '.pt')
         return {
             'result': res
+        }
+
+@api.route('/save')
+class Saver(Resource):
+    def get(self):
+        timestr = time.strftime("%Y%m%d-%H%M%S")
+        torch.save(gnet.state_dict(), './model/globalmodel_' + timestr + '.pt')
+        return {
+            'result': 1
         }
 
 
