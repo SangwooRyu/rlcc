@@ -49,7 +49,7 @@ def push_and_pull(opt, lnet, gnet, done, s_, bs, ba, br, gamma):
     lnet.load_state_dict(gnet.state_dict())
 
 
-def record(global_ep, global_ep_r, ep_r, res_queue, name):
+def record(global_ep, global_ep_r, ep_r, res_queue, name, global_ep_r_best, gnet):
     with global_ep.get_lock():
         global_ep.value += 1
     with global_ep_r.get_lock():
@@ -57,6 +57,10 @@ def record(global_ep, global_ep_r, ep_r, res_queue, name):
             global_ep_r.value = ep_r
         else:
             global_ep_r.value = global_ep_r.value * 0.99 + ep_r * 0.01
+        if global_ep_r_best.value < global_ep_r.value:
+            global_ep_r_best.value = global_ep_r.value
+            torch.save(gnet.state_dict(), './model/bestmodel.pt')
+            print(f'Best model saved at Ep {global_ep.value}')
     res_queue.put(global_ep_r.value)
     print(
         name,

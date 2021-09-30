@@ -72,15 +72,25 @@ class A3C(nn.Module):
         total_loss = (c_loss + a_loss).mean()
         return total_loss
 
-
 class Worker(mp.Process):
-    def __init__(self, gnet, opt, global_ep, global_ep_r, res_queue, name):
+    def __init__(self, gnet, opt, global_ep, global_ep_r, res_queue, name, global_ep_r_best):
         super(Worker, self).__init__()
         self.name = 'w%02i' % name
         self.g_ep, self.g_ep_r, self.res_queue = global_ep, global_ep_r, res_queue
+        self.g_ep_r_best = global_ep_r_best
         self.gnet, self.opt = gnet, opt
         self.lnet = A3C(N_S, N_A)           # local network
         self.env = gym.make('gymEnv:confEnv-v0').unwrapped
+        self.curr_s = self.env.reset()
+        self.total_step = 1
+        self.buffer_a = []
+        self.buffer_s = []
+        self.buffer_r = []
+        self.ep_r = 0.
+        self.ep_len = 0
+        self.prev_action = np.int64(0)
+    
+    def clean(self):
         self.curr_s = self.env.reset()
         self.total_step = 1
         self.buffer_a = []
@@ -114,11 +124,7 @@ class Worker(mp.Process):
             self.buffer_s, self.buffer_a, self.buffer_r = [], [], []
 
             if done:  # done and print information
-                prev_global_reward = self.g_ep_r.value
-                record(self.g_ep, self.g_ep_r, self.ep_r, self.res_queue, self.name)
-                if prev_global_reward < self.g_ep_r.value:
-                    torch.save(gnet.state_dict(), './model/bestmodel.pt')
-                    print(f'Best model saved at Ep {self.g_ep.value}')
+                record(self.g_ep, self.g_ep_r, self.ep_r, self.res_queue, self.name, self.g_ep_r_best, self.gnet)
                 self.curr_s = self.env.reset()
                 self.ep_r = 0
                 self.ep_len = 0
@@ -141,7 +147,7 @@ class Worker(mp.Process):
 
 
 parser = argparse.ArgumentParser(description='RL Server')
-parser.add_argument('--numParticipant', type=int, default=4, metavar='N',
+parser.add_argument('--numParticipant', type=int, default=5, metavar='N',
                     help='number of worker (same as number of participant)')
 parser.add_argument('--pretrained',
                     help='load existing model')
@@ -187,14 +193,24 @@ class Trainer(Resource):
             all_data[whoami][p]['bandwidth'].insert(0, dividedBW)
             all_data[whoami][p]['bandwidth'].pop()
             all_data[whoami][p]['prev_throughputSum'] = sum(all_data[whoami][p]['throughput'])
-            target_idx = data[whoami][p]['Allocations']['target']['target_quality']
-            while target_idx > 0:
-                if str(target_idx) in data[whoami][p]["layers"]:
-                    break
+            target_idx = 0
+            if 'Allocations' in data[whoami][p]:
+                if 'target' in data[whoami][p]['Allocations']:
+                    target_idx = data[whoami][p]['Allocations']['target']['target_quality'] 
+
+            if 'layers' in data[whoami][p]:
+                while target_idx > 0:
+                    if str(target_idx) in data[whoami][p]["layers"]:
+                        break
+                    else:
+                        target_idx -= 1
+                if str(target_idx) in data[whoami][p]['layers']:
+                    all_data[whoami][p]['throughput'].insert(0,  data[whoami][p]['layers'][str(target_idx)]['bitrate'] / 1000000)
                 else:
-                    target_idx -= 1
-            # all_data[whoami][p]['throughput'].insert(0,  all_data[whoami][p]['prevLayers'][str(target_idx)]['bitrate'] / 1000000)
-            all_data[whoami][p]['throughput'].insert(0,  data[whoami][p]['layers'][str(target_idx)]['bitrate'] / 1000000)
+                    all_data[whoami][p]['throughput'].insert(0, 0.0)
+            else:
+                all_data[whoami][p]['throughput'].insert(0, 0.0)
+            # all_data[whoami][p]['throughput'].insert(0,  data[whoami][p]['layers'][str(target_idx)]['bitrate'] / 1000000)
             all_data[whoami][p]['throughput'].pop()          
             all_data[whoami][p]['jitter'].insert(0, data[whoami][p]['jitter_ms'])
             all_data[whoami][p]['jitter'].pop()                   
@@ -225,10 +241,10 @@ class Trainer(Resource):
                             params[3] * abs(sum(all_data[whoami][p]['throughput']) - all_data[whoami][p]['prev_throughputSum'])
             new_state = all_data[whoami][p]['packetLoss'] + all_data[whoami][p]['delay'] + all_data[whoami][p]['jitter'] + all_data[whoami][p]['bandwidth']
             new_state_ = np.array(new_state)
-            sum1 = sum(all_data[whoami][p]['throughput'])
-            sum2 = sum(all_data[whoami][p]['packetLoss'])
-            sum3 = sum(all_data[whoami][p]['delay'])
-            sum4 = abs(sum(all_data[whoami][p]['throughput']) - all_data[whoami][p]['prev_throughputSum'])
+            # sum1 = sum(all_data[whoami][p]['throughput'])
+            # sum2 = sum(all_data[whoami][p]['packetLoss'])
+            # sum3 = sum(all_data[whoami][p]['delay'])
+            # sum4 = abs(sum(all_data[whoami][p]['throughput']) - all_data[whoami][p]['prev_throughputSum'])
             # print(f'Current State QoE Function is {params[0]} * {sum1} - {params[1]} * {sum2} - {params[2]} * {sum3} - {params[3]} * {sum4}')
             # print(f'Current State QoE is {reward_qoe}')
             # failure = True if reward_qoe < 0 else False
@@ -236,12 +252,15 @@ class Trainer(Resource):
             current_worker = pw_mapping[whoami][p]
             next_action_idx = int(workers[current_worker].train(new_state_, reward_qoe, failure)) # train(self, new_state, qoe, failure)
             next_action = env.layerType[next_action_idx]
-            while next_action_idx > 0:
-                if str(next_action) in data[whoami][p]["layers"]:
-                    break
-                else:
-                    next_action_idx -= 1
-                    next_action = env.layerType[next_action_idx]
+            if 'layers' in data[whoami][p]:
+                while next_action_idx > 0:
+                    if str(next_action) in data[whoami][p]["layers"]:
+                        break
+                    else:
+                        next_action_idx -= 1
+                        next_action = env.layerType[next_action_idx]
+            else:
+                next_action_idx = 0
             return_obj[p] = next_action_idx        
 
         return return_obj
@@ -262,6 +281,7 @@ class Terminater(Resource):
             else:
                 break
         [w.join() for w in workers]
+        all_data={}
         pw_mapping = {}
         empty_workers = [i for i in range(args.numParticipant * (args.numParticipant - 1))]
 
@@ -305,13 +325,39 @@ class Saver(Resource):
             'result': 1
         }
 
+@api.route('/clean')
+class Cleaner(Resource):
+    def get(self):
+        data = request.args.to_dict()
+        if len(data) == 0:
+            return {
+                'result': False
+            }
 
-@api.route('/predict')
-class Predicter(Resource):
-    def post(self):
-        # predicted_action = gnet.choose_action(v_wrap(new_state[None, :]))
+        leaved_id = request.args['id']
+
+        delete_worker = []
+
+        for p in pw_mapping[leaved_id]:
+            worker_num = pw_mapping[leaved_id][p]
+            workers[worker_num].clean()
+            empty_workers.append(worker_num)
+            print(f'Clean Worker {worker_num}')
+        
+        for p in all_data:
+            if leaved_id in all_data[p]:
+                del all_data[p][leaved_id]
+        del all_data[leaved_id]
+
+        for p in pw_mapping:
+            if leaved_id in pw_mapping[p]:
+                del pw_mapping[p][leaved_id]
+        del pw_mapping[leaved_id]
+
+        print(f'Current number of Available Workers is {len(workers)}')
+
         return {
-            'action': 3
+            'result': True
         }
 
 @api.route('/hello')
@@ -333,8 +379,9 @@ if __name__ == "__main__":
 
     opt = SharedAdam(gnet.parameters(), lr=1e-4, betas=(0.92, 0.999))      # global optimizer
     global_ep, global_ep_r, res_queue = mp.Value('i', 0), mp.Value('d', 0.), mp.Queue()
+    global_ep_r_best = mp.Value('d', 0.)
 
-    workers = [Worker(gnet, opt, global_ep, global_ep_r, res_queue, i) for i in range(args.numParticipant * (args.numParticipant - 1))]
+    workers = [Worker(gnet, opt, global_ep, global_ep_r, res_queue, i, global_ep_r_best) for i in range(args.numParticipant * (args.numParticipant - 1))]
     empty_workers = [i for i in range(args.numParticipant * (args.numParticipant - 1))]
     [w.start() for w in workers]
 

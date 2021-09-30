@@ -73,7 +73,6 @@ res_queue = None
 
 all_data = {}
 
-
 @api.route('/predict')
 class Predicter(Resource):
     def post(self):
@@ -119,7 +118,14 @@ class Predicter(Resource):
         for p in plist:
             if p == "Summary":
                 continue
-            next_action_idx = int(gnet.choose_action(v_wrap(new_state[None, :]))) # train(self, new_state, qoe, failure)
+            reward_qoe = params[0] * sum(all_data[whoami][p]['throughput']) - \
+                            params[1] * sum(all_data[whoami][p]['packetLoss']) - \
+                            params[2] * sum(all_data[whoami][p]['delay']) - \
+                            params[3] * abs(sum(all_data[whoami][p]['throughput']) - all_data[whoami][p]['prev_throughputSum'])
+            new_state = all_data[whoami][p]['packetLoss'] + all_data[whoami][p]['delay'] + all_data[whoami][p]['jitter'] + all_data[whoami][p]['bandwidth']
+            new_state_ = np.array(new_state)
+
+            next_action_idx = int(gnet.choose_action(v_wrap(new_state[None, :])))
             next_action = env.layerType[next_action_idx]
             while next_action_idx > 0:
                 if str(next_action) in data[whoami][p]["layers"]:
@@ -130,11 +136,6 @@ class Predicter(Resource):
             return_obj[p] = next_action_idx        
 
         return return_obj
-
-        # predicted_action = gnet.choose_action(v_wrap(new_state[None, :]))
-        return {
-            'action': 3
-        }
 
 
 if __name__ == "__main__":
