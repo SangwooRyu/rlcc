@@ -114,7 +114,11 @@ class Worker(mp.Process):
             self.buffer_s, self.buffer_a, self.buffer_r = [], [], []
 
             if done:  # done and print information
+                prev_global_reward = self.g_ep_r.value
                 record(self.g_ep, self.g_ep_r, self.ep_r, self.res_queue, self.name)
+                if prev_global_reward < self.g_ep_r.value:
+                    torch.save(gnet.state_dict(), './model/bestmodel.pt')
+                    print(f'Best model saved at Ep {self.g_ep.value}')
                 self.curr_s = self.env.reset()
                 self.ep_r = 0
                 self.ep_len = 0
@@ -225,8 +229,8 @@ class Trainer(Resource):
             sum2 = sum(all_data[whoami][p]['packetLoss'])
             sum3 = sum(all_data[whoami][p]['delay'])
             sum4 = abs(sum(all_data[whoami][p]['throughput']) - all_data[whoami][p]['prev_throughputSum'])
-            print(f'Current State QoE Function is {params[0]} * {sum1} - {params[1]} * {sum2} - {params[2]} * {sum3} - {params[3]} * {sum4}')
-            print(f'Current State QoE is {reward_qoe}')
+            # print(f'Current State QoE Function is {params[0]} * {sum1} - {params[1]} * {sum2} - {params[2]} * {sum3} - {params[3]} * {sum4}')
+            # print(f'Current State QoE is {reward_qoe}')
             # failure = True if reward_qoe < 0 else False
             failure = False
             current_worker = pw_mapping[whoami][p]
