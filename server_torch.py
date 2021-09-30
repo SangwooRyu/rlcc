@@ -9,6 +9,7 @@ import argparse
 import os
 import time
 import gym
+import copy
 import numpy as np
 import customEnv # package that has custom environment
 
@@ -23,7 +24,7 @@ from shared_adam import SharedAdam
 os.environ["OMP_NUM_THREADS"] = "1"
 UPDATE_GLOBAL_ITER = 5
 GAMMA = 0.9
-MAX_EP = 5000
+MAX_EP = 1000
 MAX_EP_LEN = 100
 LONG_MAX = 9223372036854775807
 
@@ -183,12 +184,19 @@ class Trainer(Resource):
             all_data[whoami][p]['bandwidth'].pop()
             all_data[whoami][p]['prev_throughputSum'] = sum(all_data[whoami][p]['throughput'])
             target_idx = data[whoami][p]['Allocations']['target']['target_quality']
+            while target_idx > 0:
+                if str(target_idx) in data[whoami][p]["layers"]:
+                    break
+                else:
+                    target_idx -= 1
+            # all_data[whoami][p]['throughput'].insert(0,  all_data[whoami][p]['prevLayers'][str(target_idx)]['bitrate'] / 1000000)
             all_data[whoami][p]['throughput'].insert(0,  data[whoami][p]['layers'][str(target_idx)]['bitrate'] / 1000000)
             all_data[whoami][p]['throughput'].pop()          
             all_data[whoami][p]['jitter'].insert(0, data[whoami][p]['jitter_ms'])
             all_data[whoami][p]['jitter'].pop()                   
             all_data[whoami][p]['packetLoss'].insert(0, 0 if data[whoami][p]['pkt_received'] == 0 else (data[whoami][p]['pkt_lost'] / data[whoami][p]['pkt_received']))
             all_data[whoami][p]['packetLoss'].pop()
+
 
         if whoami not in pw_mapping:
             pw_mapping[whoami] = {}
