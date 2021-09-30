@@ -338,11 +338,19 @@ class Cleaner(Resource):
 
         delete_worker = []
 
-        for p in pw_mapping[leaved_id]:
-            worker_num = pw_mapping[leaved_id][p]
-            workers[worker_num].clean()
-            empty_workers.append(worker_num)
-            print(f'Clean Worker {worker_num}')
+        for p in pw_mapping:
+            if p == leaved_id:
+                for p2 in pw_mapping[leaved_id]:
+                    worker_num = pw_mapping[leaved_id][p2]
+                    workers[worker_num].clean()
+                    empty_workers.append(worker_num)
+                    print(f'Clean Worker {worker_num}')
+            else:
+                if leaved_id in pw_mapping[p]:
+                    worker_num = pw_mapping[p][leaved_id]
+                    workers[worker_num].clean()
+                    empty_workers.append(worker_num)
+                    print(f'Clean Worker {worker_num}')
         
         for p in all_data:
             if leaved_id in all_data[p]:
@@ -354,7 +362,7 @@ class Cleaner(Resource):
                 del pw_mapping[p][leaved_id]
         del pw_mapping[leaved_id]
 
-        print(f'Current number of Available Workers is {len(workers)}')
+        print(f'Current number of Available Workers is {len(empty_workers)}')
 
         return {
             'result': True

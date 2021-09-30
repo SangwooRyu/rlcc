@@ -9,6 +9,7 @@ import time
 import gym
 import numpy as np
 import customEnv # package that has custom environment
+import json
 
 import torch
 import torch.nn as nn
@@ -72,6 +73,7 @@ gnet = None
 res_queue = None
 
 all_data = {}
+result_data = {}
 
 @api.route('/predict')
 class Predicter(Resource):
@@ -86,6 +88,9 @@ class Predicter(Resource):
         if whoami not in all_data:
             all_data[whoami] = {}
 
+        if whoami not in result_data:
+            result_data[whoami] = {}
+
         for p in plist:
             if p == "Summary":
                 continue
@@ -97,18 +102,44 @@ class Predicter(Resource):
                 all_data[whoami][p]['jitter'] = [0.0, 0.0, 0.0, 0.0, 0.0]
                 all_data[whoami][p]['packetLoss'] = [0.0, 0.0, 0.0, 0.0, 0.0]
             
+            if p not in result_data[whoami]:
+                result_data[whoami][p] = {}
+                result_data[whoami][p]['delay'] = []
+                result_data[whoami][p]['bandwidth'] = []
+                result_data[whoami][p]['throughput'] = []
+                result_data[whoami][p]['jitter'] = []
+                result_data[whoami][p]['packetLoss'] = []
+                result_data[whoami][p]['QoE'] = []
+            
             all_data[whoami][p]['delay'].insert(0, data[whoami][p]['round_trip_time_ms'])
             all_data[whoami][p]['delay'].pop()
             all_data[whoami][p]['bandwidth'].insert(0, dividedBW)
             all_data[whoami][p]['bandwidth'].pop()
             all_data[whoami][p]['prev_throughputSum'] = sum(all_data[whoami][p]['throughput'])
-            target_idx = data[whoami][p]['Allocations']['target']['target_quality']
-            all_data[whoami][p]['throughput'].insert(0,  data[whoami][p]['layers'][str(target_idx)]['bitrate'] / 1000000)
+            target_idx = 0
+            if 'Allocations' in data[whoami][p]:
+                if 'target' in data[whoami][p]['Allocations']:
+                    target_idx = data[whoami][p]['Allocations']['target']['target_quality'] 
+
+            if 'layers' in data[whoami][p]:
+                while target_idx > 0:
+                    if str(target_idx) in data[whoami][p]["layers"]:
+                        break
+                    else:
+                        target_idx -= 1
+                if str(target_idx) in data[whoami][p]['layers']:
+                    all_data[whoami][p]['throughput'].insert(0,  data[whoami][p]['layers'][str(target_idx)]['bitrate'] / 1000000)
+                else:
+                    all_data[whoami][p]['throughput'].insert(0, 0.0)
+            else:
+                all_data[whoami][p]['throughput'].insert(0, 0.0)
+            # all_data[whoami][p]['throughput'].insert(0,  data[whoami][p]['layers'][str(target_idx)]['bitrate'] / 1000000)
             all_data[whoami][p]['throughput'].pop()          
             all_data[whoami][p]['jitter'].insert(0, data[whoami][p]['jitter_ms'])
             all_data[whoami][p]['jitter'].pop()                   
             all_data[whoami][p]['packetLoss'].insert(0, 0 if data[whoami][p]['pkt_received'] == 0 else (data[whoami][p]['pkt_lost'] / data[whoami][p]['pkt_received']))
             all_data[whoami][p]['packetLoss'].pop()
+
 
         for p in plist:
             if p == "Summary":
@@ -122,8 +153,16 @@ class Predicter(Resource):
                             params[1] * sum(all_data[whoami][p]['packetLoss']) - \
                             params[2] * sum(all_data[whoami][p]['delay']) - \
                             params[3] * abs(sum(all_data[whoami][p]['throughput']) - all_data[whoami][p]['prev_throughputSum'])
+
             new_state = all_data[whoami][p]['packetLoss'] + all_data[whoami][p]['delay'] + all_data[whoami][p]['jitter'] + all_data[whoami][p]['bandwidth']
             new_state_ = np.array(new_state)
+
+            result_data[whoami][p]['delay'].append(all_data[whoami][p]['delay'][0])
+            result_data[whoami][p]['bandwidth'].append(all_data[whoami][p]['bandwidth'][0])
+            result_data[whoami][p]['throughput'].append(all_data[whoami][p]['throughput'][0])
+            result_data[whoami][p]['jitter'].append(all_data[whoami][p]['jitter'][0])
+            result_data[whoami][p]['packetLoss'].append(all_data[whoami][p]['packetLoss'][0])
+            result_data[whoami][p]['QoE'].append(reward_qoe)
 
             next_action_idx = int(gnet.choose_action(v_wrap(new_state[None, :])))
             next_action = env.layerType[next_action_idx]
@@ -137,6 +176,21 @@ class Predicter(Resource):
 
         return return_obj
 
+
+@api.route('/save')
+class Saver(Resource):
+    def get(self):
+        timestr = time.strftime("%Y%m%d-%H%M%S")
+
+        json_obj = json.dumps(result_data)
+
+        resfile = open('./result/result_' + timestr + '.json', "w")
+        resfile.write(json_obj)
+        resfile.close()
+        
+        return {
+            'result': 1
+        }
 
 if __name__ == "__main__":
     freeze_support()
