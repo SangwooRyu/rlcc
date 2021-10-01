@@ -325,28 +325,68 @@ class Saver(Resource):
             'result': 1
         }
 
-@api.route('/clean')
+@api.route('/clear/<string:id>')
 class Cleaner(Resource):
-    def get(self):
-        data = request.args.to_dict()
-        if len(data) == 0:
-            return {
-                'result': False
-            }
-
-        leaved_id = request.args['id']
+    def get(self, id):
+        leaved_id = id
 
         delete_worker = []
 
         for p in pw_mapping:
             if p == leaved_id:
                 for p2 in pw_mapping[leaved_id]:
+                    '''
+                    all_data[leaved_id][p2]['throughput'].insert(0, 0.0)
+                    all_data[leaved_id][p2]['throughput'].pop()
+                    all_data[leaved_id][p2]['packetLoss'].insert(0, 0.0)
+                    all_data[leaved_id][p2]['packetLoss'].pop()
+                    all_data[leaved_id][p2]['delay'].insert(0, 0.0)
+                    all_data[leaved_id][p2]['delay'].pop()
+                    all_data[leaved_id][p2]['jitter'].insert(0, 0.0)
+                    all_data[leaved_id][p2]['jitter'].pop()
+                    all_data[leaved_id][p2]['bandwidth'].insert(0, 0.0)
+                    all_data[leaved_id][p2]['bandwidth'].pop()
+
+                    reward_qoe = params[0] * sum(all_data[leaved_id][p2]['throughput']) - \
+                                params[1] * sum(all_data[leaved_id][p2]['packetLoss']) - \
+                                params[2] * sum(all_data[leaved_id][p2]['delay']) - \
+                                params[3] * abs(sum(all_data[leaved_id][p2]['throughput']) - all_data[leaved_id][p2]['prev_throughputSum'])
+                    new_state = all_data[leaved_id][p2]['packetLoss'] + all_data[leaved_id][p2]['delay'] + all_data[leaved_id][p2]['jitter'] + all_data[leaved_id][p2]['bandwidth']
+                    new_state_ = np.array(new_state)
+
+                    failure = True
+                    worker_num = pw_mapping[leaved_id][p2]
+                    next_action_idx = int(workers[worker_num].train(new_state_, reward_qoe, failure))
+                    '''
                     worker_num = pw_mapping[leaved_id][p2]
                     workers[worker_num].clean()
                     empty_workers.append(worker_num)
                     print(f'Clean Worker {worker_num}')
             else:
                 if leaved_id in pw_mapping[p]:
+                    '''
+                    all_data[p][leaved_id]['throughput'].insert(0, 0.0)
+                    all_data[p][leaved_id]['throughput'].pop()
+                    all_data[p][leaved_id]['packetLoss'].insert(0, 0.0)
+                    all_data[p][leaved_id]['packetLoss'].pop()
+                    all_data[p][leaved_id]['delay'].insert(0, 0.0)
+                    all_data[p][leaved_id]['delay'].pop()
+                    all_data[p][leaved_id]['jitter'].insert(0, 0.0)
+                    all_data[p][leaved_id]['jitter'].pop()
+                    all_data[p][leaved_id]['bandwidth'].insert(0, 0.0)
+                    all_data[p][leaved_id]['bandwidth'].pop()
+
+                    reward_qoe = params[0] * sum(all_data[p][leaved_id]['throughput']) - \
+                                params[1] * sum(all_data[p][leaved_id]['packetLoss']) - \
+                                params[2] * sum(all_data[p][leaved_id]['delay']) - \
+                                params[3] * abs(sum(all_data[p][leaved_id]['throughput']) - all_data[p][leaved_id]['prev_throughputSum'])
+                    new_state = all_data[p][leaved_id]['packetLoss'] + all_data[p][leaved_id]['delay'] + all_data[p][leaved_id]['jitter'] + all_data[p][leaved_id]['bandwidth']
+                    new_state_ = np.array(new_state)
+
+                    failure = True
+                    worker_num = pw_mapping[p][leaved_id]
+                    next_action_idx = int(workers[worker_num].train(new_state_, reward_qoe, failure))
+                    '''
                     worker_num = pw_mapping[p][leaved_id]
                     workers[worker_num].clean()
                     empty_workers.append(worker_num)

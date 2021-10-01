@@ -133,4 +133,5 @@ dmypy.json
 /data/Vmeeting
 /model
 /result/*.txt
+/result/*.png
 *.pt
