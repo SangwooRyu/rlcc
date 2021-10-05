@@ -15,6 +15,9 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
+from utils import v_wrap, set_init, push_and_pull, record
+
+LONG_MAX = 9223372036854775807
 
 env = gym.make('gymEnv:confEnv-v0') # the registered custom environment with gym
 N_S = env.observation_space.shape[0]
@@ -78,6 +81,7 @@ result_data = {}
 @api.route('/predict')
 class Predicter(Resource):
     def post(self):
+        cur_time = time.time()
         data = request.json
         whoami = list(data.keys())[0]
         plist = list(data[whoami].keys())
@@ -104,6 +108,7 @@ class Predicter(Resource):
             
             if p not in result_data[whoami]:
                 result_data[whoami][p] = {}
+                result_data[whoami][p]['timestamp'] = []
                 result_data[whoami][p]['delay'] = []
                 result_data[whoami][p]['bandwidth'] = []
                 result_data[whoami][p]['throughput'] = []
@@ -141,10 +146,6 @@ class Predicter(Resource):
             all_data[whoami][p]['packetLoss'].pop()
 
 
-        for p in plist:
-            if p == "Summary":
-                continue
-
         return_obj = {}
         for p in plist:
             if p == "Summary":
@@ -157,6 +158,7 @@ class Predicter(Resource):
             new_state = all_data[whoami][p]['packetLoss'] + all_data[whoami][p]['delay'] + all_data[whoami][p]['jitter'] + all_data[whoami][p]['bandwidth']
             new_state_ = np.array(new_state)
 
+            result_data[whoami][p]['timestamp'].append(cur_time)
             result_data[whoami][p]['delay'].append(all_data[whoami][p]['delay'][0])
             result_data[whoami][p]['bandwidth'].append(all_data[whoami][p]['bandwidth'][0])
             result_data[whoami][p]['throughput'].append(all_data[whoami][p]['throughput'][0])
@@ -164,7 +166,7 @@ class Predicter(Resource):
             result_data[whoami][p]['packetLoss'].append(all_data[whoami][p]['packetLoss'][0])
             result_data[whoami][p]['QoE'].append(reward_qoe)
 
-            next_action_idx = int(gnet.choose_action(v_wrap(new_state[None, :])))
+            next_action_idx = int(gnet.choose_action(v_wrap(new_state_[None, :])))
             next_action = env.layerType[next_action_idx]
             while next_action_idx > 0:
                 if str(next_action) in data[whoami][p]["layers"]:

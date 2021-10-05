@@ -134,4 +134,6 @@ dmypy.json
 /model
 /result/*.txt
 /result/*.png
+/result/*.json
+/result/fig*/
 *.pt
