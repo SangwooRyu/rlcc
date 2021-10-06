@@ -132,8 +132,6 @@ dmypy.json
 /data/MONROE
 /data/Vmeeting
 /model
-/result/*.txt
-/result/*.png
-/result/*.json
-/result/fig*/
+/result/*
+!/result/README.md
 *.pt

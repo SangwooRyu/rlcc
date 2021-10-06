@@ -36,7 +36,7 @@ if __name__ == "__main__":
             temp_arr = np.array(qoe_per_participant[p][p2])
             temp_avg = np.mean(temp_arr)
             all_qoe.append(temp_avg)
-            print(f'Participant {p} - Particiant {p2} Connection: Average QoE is {temp_avg}')
+            print(f'Participant {p} - Participant {p2} Connection: Average QoE is {temp_avg}')
 
     print(f'Overall Average QoE is {np.mean(np.array(all_qoe))}')
     
@@ -53,11 +53,9 @@ if __name__ == "__main__":
             plt.legend()
             plt.savefig(dir_path + '/qoe_' + p + '-' + p2 + '.png', dpi=300)
             plt.clf()
-            
+
             plt.plot(x, y2, label="bandwidth")
             plt.plot(x, y3, label="throughput")
             plt.legend()
             plt.savefig(dir_path + '/throughput_' + p + '-' + p2 + '.png', dpi=300)
             plt.clf()
-    
-    
