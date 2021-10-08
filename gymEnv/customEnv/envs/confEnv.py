@@ -21,13 +21,14 @@ class confEnv(gym.Env):
         self.layerType = [0, 1, 2, 8, 9, 10, 16, 17, 18]
         self.action_space = spaces.Discrete(len(self.layerType))
         self.num_observation_type = 4
+        # self.num_observation_type = 3
         self.history_size = 5
 
-        # Array of (Loss, Delay, Jitter, Sender's Rate)
+        # Array of (Loss, Delay, Jitter, Available Bandwidth)
         # row 0: Loss
         # row 1: Delay (in ms)
         # row 2: Jitter
-        # row 3: Sender's Rate
+        # row 3: Available Bandwidth
         self.observation_space = spaces.Box(low = 0, high = np.inf, shape=(self.num_observation_type * self.history_size,))
 
         '''
@@ -41,10 +42,10 @@ class confEnv(gym.Env):
         # Initialize all the variables that will be used
         self.num_params = 4
         self.params = np.zeros(self.num_params)
-        self.params[0] = 50
-        self.params[1] = 50
+        self.params[0] = 100
+        self.params[1] = 10
         self.params[2] = 1
-        self.params[3] = 30
+        self.params[3] = 5
 
         self.discount_factor = 0.9
         self.done = False

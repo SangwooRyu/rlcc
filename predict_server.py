@@ -78,7 +78,7 @@ res_queue = None
 all_data = {}
 result_data = {}
 
-@api.route('/predict')
+@api.route('/train')
 class Predicter(Resource):
     def post(self):
         cur_time = time.time()
@@ -120,7 +120,7 @@ class Predicter(Resource):
             all_data[whoami][p]['delay'].pop()
             all_data[whoami][p]['bandwidth'].insert(0, dividedBW)
             all_data[whoami][p]['bandwidth'].pop()
-            all_data[whoami][p]['prev_throughputSum'] = sum(all_data[whoami][p]['throughput'])
+            all_data[whoami][p]['prev_throughput'] = copy.deepcopy(all_data[whoami][p]['throughput'])
             target_idx = 0
             if 'Allocations' in data[whoami][p]:
                 if 'target' in data[whoami][p]['Allocations']:
@@ -150,12 +150,14 @@ class Predicter(Resource):
         for p in plist:
             if p == "Summary":
                 continue
+            fluctuation_penalty = np.sum(np.abs(np.array(all_data[whoami][p]['throughput']) - np.array(all_data[whoami][p]['prev_throughput'])))
             reward_qoe = params[0] * sum(all_data[whoami][p]['throughput']) - \
                             params[1] * sum(all_data[whoami][p]['packetLoss']) - \
                             params[2] * sum(all_data[whoami][p]['delay']) - \
-                            params[3] * abs(sum(all_data[whoami][p]['throughput']) - all_data[whoami][p]['prev_throughputSum'])
+                            params[3] * fluctuation_penalty
 
             new_state = all_data[whoami][p]['packetLoss'] + all_data[whoami][p]['delay'] + all_data[whoami][p]['jitter'] + all_data[whoami][p]['bandwidth']
+            # new_state = all_data[whoami][p]['packetLoss'] + all_data[whoami][p]['delay'] + all_data[whoami][p]['jitter']
             new_state_ = np.array(new_state)
 
             result_data[whoami][p]['timestamp'].append(cur_time)
