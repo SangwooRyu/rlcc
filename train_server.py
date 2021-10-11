@@ -165,7 +165,7 @@ pw_mapping = {}
 workers = []
 empty_workers = []
 
-@api.route('/train')
+@api.route('/predict')
 class Trainer(Resource):
     def post(self):
         data = request.json
@@ -300,33 +300,6 @@ class Terminater(Resource):
 
         return {
             'result': res
-        }
-
-@api.route('/save')
-class Saver(Resource):
-    def get(self):
-        timestr = time.strftime("%Y%m%d-%H%M%S")
-        torch.save(gnet.state_dict(), './model/globalmodel_' + timestr + '.pt')
-
-        res = []
-        while True:
-            if res_queue is not None:
-                r = res_queue.get()
-            else:
-                break
-
-            if r is not None:
-                res.append(r)
-            else:
-                break
-
-        resfile = open('./result/qoe_' + timestr + '.txt', "w")
-        for element in res:
-            resfile.write(str(element) + "\n")
-        resfile.close()
-        
-        return {
-            'result': 1
         }
 
 @api.route('/clear/<string:id>')

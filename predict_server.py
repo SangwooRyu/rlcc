@@ -80,7 +80,7 @@ res_queue = None
 all_data = {}
 result_data = {}
 
-@api.route('/train')
+@api.route('/predict')
 class Predicter(Resource):
     def post(self):
         cur_time = time.time()
