@@ -7,6 +7,8 @@ import argparse
 import os
 import time
 import gym
+import math
+import copy
 import numpy as np
 import customEnv # package that has custom environment
 import json
@@ -115,6 +117,7 @@ class Predicter(Resource):
                 result_data[whoami][p]['jitter'] = []
                 result_data[whoami][p]['packetLoss'] = []
                 result_data[whoami][p]['QoE'] = []
+                result_data[whoami][p]['selectedLayerIndex'] = []
             
             all_data[whoami][p]['delay'].insert(0, data[whoami][p]['round_trip_time_ms'])
             all_data[whoami][p]['delay'].pop()
@@ -153,7 +156,7 @@ class Predicter(Resource):
             fluctuation_penalty = np.sum(np.abs(np.array(all_data[whoami][p]['throughput']) - np.array(all_data[whoami][p]['prev_throughput'])))
             reward_qoe = params[0] * sum(all_data[whoami][p]['throughput']) - \
                             params[1] * sum(all_data[whoami][p]['packetLoss']) - \
-                            params[2] * sum(all_data[whoami][p]['delay']) - \
+                            params[2] * math.log10(abs(sum(all_data[whoami][p]['delay'])) + 1) - \
                             params[3] * fluctuation_penalty
 
             new_state = all_data[whoami][p]['packetLoss'] + all_data[whoami][p]['delay'] + all_data[whoami][p]['jitter'] + all_data[whoami][p]['bandwidth']
@@ -176,7 +179,8 @@ class Predicter(Resource):
                 else:
                     next_action_idx -= 1
                     next_action = env.layerType[next_action_idx]
-            return_obj[p] = next_action_idx        
+            return_obj[p] = next_action_idx       
+            result_data[whoami][p]['selectedLayerIndex'].append(next_action_idx) 
 
         return return_obj
 

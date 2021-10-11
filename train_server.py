@@ -10,6 +10,7 @@ import os
 import time
 import gym
 import copy
+import math
 import numpy as np
 import customEnv # package that has custom environment
 
@@ -238,14 +239,14 @@ class Trainer(Resource):
             fluctuation_penalty = np.sum(np.abs(np.array(all_data[whoami][p]['throughput']) - np.array(all_data[whoami][p]['prev_throughput'])))
             reward_qoe = params[0] * sum(all_data[whoami][p]['throughput']) - \
                             params[1] * sum(all_data[whoami][p]['packetLoss']) - \
-                            params[2] * sum(all_data[whoami][p]['delay']) - \
+                            params[2] * math.log10(abs(sum(all_data[whoami][p]['delay'])) + 1) - \
                             params[3] * fluctuation_penalty
             new_state = all_data[whoami][p]['packetLoss'] + all_data[whoami][p]['delay'] + all_data[whoami][p]['jitter'] + all_data[whoami][p]['bandwidth']
             # new_state = all_data[whoami][p]['packetLoss'] + all_data[whoami][p]['delay'] + all_data[whoami][p]['jitter']
             new_state_ = np.array(new_state)
             sum1 = sum(all_data[whoami][p]['throughput'])
             sum2 = sum(all_data[whoami][p]['packetLoss'])
-            sum3 = sum(all_data[whoami][p]['delay'])
+            sum3 = math.log10(abs(sum(all_data[whoami][p]['delay'])) + 1)
             sum4 = fluctuation_penalty
             print(f'In worker {pw_mapping[whoami][p]}, QoE is {reward_qoe} = {params[0]} * {sum1} - {params[1]} * {sum2} - {params[2]} * {sum3} - {params[3]} * {sum4}')
             # print(f'Current State QoE Function is {params[0]} * {sum1} - {params[1]} * {sum2} - {params[2]} * {sum3} - {params[3]} * {sum4}')
@@ -353,7 +354,7 @@ class Cleaner(Resource):
                     fluctuation_penalty = np.sum(np.abs(np.array(all_data[leaved_id][p2]['throughput']) - np.array(all_data[leaved_id][p2]['prev_throughput'])))
                     reward_qoe = params[0] * sum(all_data[leaved_id][p2]['throughput']) - \
                                 params[1] * sum(all_data[leaved_id][p2]['packetLoss']) - \
-                                params[2] * sum(all_data[leaved_id][p2]['delay']) - \
+                                params[2] * math.log10(abs(sum(all_data[leaved_id][p2]['delay'])) + 1) - \
                                 params[3] * fluctuation_penalty
                     new_state = all_data[leaved_id][p2]['packetLoss'] + all_data[leaved_id][p2]['delay'] + all_data[leaved_id][p2]['jitter'] + all_data[leaved_id][p2]['bandwidth']
                     # new_state = all_data[leaved_id][p2]['packetLoss'] + all_data[leaved_id][p2]['delay'] + all_data[leaved_id][p2]['jitter']
@@ -384,7 +385,7 @@ class Cleaner(Resource):
                     fluctuation_penalty = np.sum(np.abs(np.array(all_data[p][leaved_id]['throughput']) - np.array(all_data[p][leaved_id]['prev_throughput'])))
                     reward_qoe = params[0] * sum(all_data[p][leaved_id]['throughput']) - \
                                 params[1] * sum(all_data[p][leaved_id]['packetLoss']) - \
-                                params[2] * sum(all_data[p][leaved_id]['delay']) - \
+                                params[2] * math.log10(abs(sum(all_data[p][leaved_id]['delay'])) + 1) - \
                                 params[3] * fluctuation_penalty
                     new_state = all_data[p][leaved_id]['packetLoss'] + all_data[p][leaved_id]['delay'] + all_data[p][leaved_id]['jitter'] + all_data[p][leaved_id]['bandwidth']
                     # new_state = all_data[p][leaved_id]['packetLoss'] + all_data[p][leaved_id]['delay'] + all_data[p][leaved_id]['jitter']
