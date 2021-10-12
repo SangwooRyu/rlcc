@@ -145,7 +145,7 @@ class Predicter(Resource):
             all_data[whoami][p]['throughput'].pop()          
             all_data[whoami][p]['jitter'].insert(0, data[whoami][p]['jitter_ms'])
             all_data[whoami][p]['jitter'].pop()                   
-            all_data[whoami][p]['packetLoss'].insert(0, 0 if data[whoami][p]['pkt_received'] == 0 else (data[whoami][p]['pkt_lost'] / data[whoami][p]['pkt_received']))
+            all_data[whoami][p]['packetLoss'].insert(0, 0 if data[whoami][p]['pkt_received'] == 0 else (data[whoami][p]['pkt_lost'] / (data[whoami][p]['pkt_received'] + data[whoami][p]['pkt_lost'])))
             all_data[whoami][p]['packetLoss'].pop()
 
 
@@ -180,7 +180,7 @@ class Predicter(Resource):
                     next_action_idx -= 1
                     next_action = env.layerType[next_action_idx]
             return_obj[p] = next_action_idx       
-            result_data[whoami][p]['selectedLayerIndex'].append(next_action_idx) 
+            # result_data[whoami][p]['selectedLayerIndex'].append(next_action_idx) 
 
         return return_obj
 

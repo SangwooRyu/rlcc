@@ -215,7 +215,7 @@ class Trainer(Resource):
             all_data[whoami][p]['throughput'].pop()          
             all_data[whoami][p]['jitter'].insert(0, data[whoami][p]['jitter_ms'])
             all_data[whoami][p]['jitter'].pop()                   
-            all_data[whoami][p]['packetLoss'].insert(0, 0 if data[whoami][p]['pkt_received'] == 0 else (data[whoami][p]['pkt_lost'] / data[whoami][p]['pkt_received']))
+            all_data[whoami][p]['packetLoss'].insert(0, 0 if data[whoami][p]['pkt_received'] == 0 else (data[whoami][p]['pkt_lost'] / (data[whoami][p]['pkt_received'] + data[whoami][p]['pkt_lost'])))
             all_data[whoami][p]['packetLoss'].pop()
 
 
@@ -298,6 +298,26 @@ class Terminater(Resource):
             resfile.write(str(element) + "\n")
         resfile.close()
 
+        return {
+            'result': res
+        }
+
+@api.route('/save')
+class Saver(Resource):
+    def get(self):
+        timestr = time.strftime("%Y%m%d-%H%M%S")
+        torch.save(gnet.state_dict(), './model/globalmodel_' + timestr + '.pt')
+
+        res = []
+
+        r = res_queue.get()
+        res.append(r)
+
+        resfile = open('./result/qoe_inter_' + timestr + '.txt', "w")
+        for element in res:
+            resfile.write(str(element) + "\n")
+        resfile.close()
+        
         return {
             'result': res
         }

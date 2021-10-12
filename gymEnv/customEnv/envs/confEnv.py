@@ -42,10 +42,10 @@ class confEnv(gym.Env):
         # Initialize all the variables that will be used
         self.num_params = 4
         self.params = np.zeros(self.num_params)
-        self.params[0] = 100
-        self.params[1] = 10
-        self.params[2] = 1
-        self.params[3] = 5
+        self.params[0] = 80
+        self.params[1] = 20
+        self.params[2] = 10
+        self.params[3] = 20
 
         self.discount_factor = 0.9
         self.done = False
