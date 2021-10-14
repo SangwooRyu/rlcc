@@ -62,6 +62,9 @@ def record(global_ep, global_ep_r, ep_r, res_queue, name, global_ep_r_best, gnet
             torch.save(gnet.state_dict(), './model/bestmodel.pt')
             print(f'Best model saved at Ep {global_ep.value}')
     res_queue.put(global_ep_r.value)
+    f = open("./result/monitoring.txt", "a")
+    f.write(repr(global_ep_r.value) + "\n")
+    f.close()
     print(
         name,
         "Ep:", global_ep.value,
