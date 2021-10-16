@@ -31,17 +31,30 @@ if __name__ == "__main__":
     throughputs2 = np.array([])
     losses1 = np.array([])
     losses2 = np.array([])
+    rtts1 = np.array([])
+    rtts2 = np.array([])
 
     for p in obj1:
         for p2 in obj1[p]:
             throughputs1 = np.append(throughputs1, obj1[p][p2]['throughput'])
             losses1 = np.append(losses1, obj1[p][p2]['packetLoss'])
+            rtts1 = np.append(losses1, obj1[p][p2]['delay'])
 
     for p in obj2:
         for p2 in obj2[p]:
             throughputs2 = np.append(throughputs2, obj2[p][p2]['throughput'])
             losses2 = np.append(losses2, obj2[p][p2]['packetLoss'])
+            rtts2 = np.append(losses1, obj2[p][p2]['delay'])
 
+    print("Summary")
+    print("- Original Algorithm")
+    print(f"-- Average Throughput: {np.mean(throughputs1)}")
+    print(f"-- Average Loss: {np.mean(losses1)}")
+    print(f"-- Average RTT: {np.mean(rtts1)}")
+    print("- RL Algorithm")
+    print(f"-- Average Throughput: {np.mean(throughputs2)}")
+    print(f"-- Average Loss: {np.mean(losses2)}")
+    print(f"-- Average RTT: {np.mean(rtts2)}")
     
     timestr = time.strftime("%Y%m%d-%H%M%S")
     dir_path  ='./result/CDFfig_' + timestr
@@ -71,4 +84,17 @@ if __name__ == "__main__":
     plt.plot(l2_bins_count[1:], l2_cdf, label="RL")
     plt.legend()
     plt.savefig(dir_path + '/loss_CDF.png', dpi=300)
+    plt.clf()
+
+    d1_count, d1_bins_count = np.histogram(rtts1, bins=50)
+    d1_pdf = d1_count / sum(d1_count)
+    d1_cdf = np.cumsum(d1_pdf)
+    d2_count, d2_bins_count = np.histogram(rtts2, bins=50)
+    d2_pdf = d2_count / sum(d2_count)
+    d2_cdf = np.cumsum(d2_pdf)
+
+    plt.plot(d1_bins_count[1:], d1_cdf, label="Original")
+    plt.plot(d2_bins_count[1:], d2_cdf, label="RL")
+    plt.legend()
+    plt.savefig(dir_path + '/rtt_CDF.png', dpi=300)
     plt.clf()

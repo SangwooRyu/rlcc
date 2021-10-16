@@ -12,13 +12,13 @@ pip install -e gymEnv
 
 - Training Server
 ```shell
-# This runs an API server that gets current observation, trains model, and returns selected action (POST method)
-python server_torch.py --numParticipant=4 --pretrained='MODEL_PATH'
+# This runs an API server that gets current observation, trains model, and returns selected action (POST method /predict)
+python train_server.py --numParticipant=4 --pretrained='MODEL_PATH'
 ```
 
 - Test Server
 ```shell
-# This runs an API server that gets current observation and returns selected action (POST method)
+# This runs an API server that gets current observation and returns selected action (POST method /predict)
 python predict_server.py --model='MODEL_PATH'
 ```
 
