@@ -185,7 +185,7 @@ class Predicter(Resource):
         return return_obj
 
 
-@api.route('/save')
+@api.route('/terminate')
 class Saver(Resource):
     def get(self):
         timestr = time.strftime("%Y%m%d-%H%M%S")

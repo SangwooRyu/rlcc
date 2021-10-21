@@ -2,7 +2,7 @@
 
 Baseline for RL Congestion Controller
 
-- Install Environment
+- Install Environment (Please manually install if some packages are missed)
 
 ```shell
 conda env create -f environmnet.yml
@@ -13,12 +13,14 @@ pip install -e gymEnv
 - Training Server
 ```shell
 # This runs an API server that gets current observation, trains model, and returns selected action (POST method /predict)
-python train_server.py --numParticipant=4 --pretrained='MODEL_PATH'
+# Send GET /terminate to safely save/terminate result
+python train_server.py --numParticipant=(Optional)4 --pretrained='(Optional)MODEL_PATH'
 ```
 
 - Test Server
 ```shell
 # This runs an API server that gets current observation and returns selected action (POST method /predict)
+# Send GET /terminate to safely save/terminate result
 python predict_server.py --model='MODEL_PATH'
 ```
 
