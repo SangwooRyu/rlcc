@@ -2,6 +2,7 @@ from multiprocessing import Process, freeze_support
 
 from flask import Flask, request
 from flask_restx import Api, Resource
+from flask_cors import CORS
 
 import argparse
 import os
@@ -12,6 +13,7 @@ import copy
 import numpy as np
 import customEnv # package that has custom environment
 import json
+import ssl
 
 import torch
 import torch.nn as nn
@@ -72,6 +74,7 @@ parser.add_argument('--model',
 args = parser.parse_args()
 
 app = Flask(__name__)
+CORS(app)
 api = Api(app)
 
 gnet = None
@@ -79,6 +82,8 @@ res_queue = None
 
 all_data = {}
 result_data = {}
+data_clients = {}
+clear_count = 0
 
 @api.route('/predict')
 class Predicter(Resource):
@@ -102,7 +107,7 @@ class Predicter(Resource):
                 continue
             if p not in all_data[whoami]:
                 all_data[whoami][p] = {}
-                all_data[whoami][p]['delay'] = [0.0, 0.0, 0.0, 0.0, 0.0] # queue, 0번이 head
+                all_data[whoami][p]['delay'] = [0.0, 0.0, 0.0, 0.0, 0.0]
                 all_data[whoami][p]['bandwidth'] = [0.0, 0.0, 0.0, 0.0, 0.0]
                 all_data[whoami][p]['throughput'] = [0.0, 0.0, 0.0, 0.0, 0.0]
                 all_data[whoami][p]['jitter'] = [0.0, 0.0, 0.0, 0.0, 0.0]
@@ -184,20 +189,66 @@ class Predicter(Resource):
 
         return return_obj
 
+@api.route('/collect')
+class Collector(Resource):
+    def post(self):
+        data = request.json
+        whoami = data['whoami']
+        if not whoami in data_clients:
+            data_clients[whoami] = []
+        temp_obj = {}
+        temp_obj['timestamp'] = data['timestamp']
+        temp_obj['stats'] = data['stats']
+        data_clients[whoami].append(temp_obj)
 
-@api.route('/terminate')
+        return {
+            'result': True
+        }
+
+
+@api.route('/clear/<string:id>')
+class Cleaner(Resource):
+    def get(self, id):
+        global clear_count
+        leaved_id = id
+        clear_count += 1
+
+        return {
+            'result': True
+        }
+
+@api.route('/terminate/<string:prefix>')
 class Saver(Resource):
-    def get(self):
+    def get(self, prefix):
+        if not prefix:
+            return {
+                'result': False
+            }
+        
         timestr = time.strftime("%Y%m%d-%H%M%S")
+        # prefix: 3s_original_d
 
         json_obj = json.dumps(result_data)
+        json_obj2 = json.dumps(data_clients)
 
-        resfile = open('./result/result_' + timestr + '.json', "w")
+        resfile = open('./result/result_server_' + prefix + '.json', "w")
         resfile.write(json_obj)
         resfile.close()
+
+        resfile2 = open('./result/result_client_' + prefix + '.json', "w")
+        resfile2.write(json_obj2)
+        resfile2.close()
         
         return {
-            'result': 1
+            'result': True,
+            'clear_count': clear_count
+        }
+
+@api.route('/hello')
+class Hello(Resource):
+    def get(self):
+        return {
+            'hello': 'world',
         }
 
 if __name__ == "__main__":
@@ -208,4 +259,7 @@ if __name__ == "__main__":
 
     gnet.load_state_dict(torch.load(args.model))
 
-    app.run(debug=True, host='0.0.0.0', port=9005)
+    ssl_context = ssl.SSLContext(ssl.PROTOCOL_TLS)
+    ssl_context.load_cert_chain(certfile='./cert/cert.crt', keyfile='./cert/cert.key')
+
+    app.run(debug=True, host='0.0.0.0', port=9005, ssl_context=ssl_context)

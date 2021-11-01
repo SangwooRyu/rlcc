@@ -40,6 +40,7 @@ if __name__ == "__main__":
 
     print(f'Overall Average QoE is {np.mean(np.array(all_qoe))}')
     
+    '''
     timestr = time.strftime("%Y%m%d-%H%M%S")
     dir_path  ='./result/fig_' + timestr
     os.mkdir(dir_path)
@@ -59,3 +60,4 @@ if __name__ == "__main__":
             plt.legend()
             plt.savefig(dir_path + '/throughput_' + p + '-' + p2 + '.png', dpi=300)
             plt.clf()
+    '''
