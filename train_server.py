@@ -4,6 +4,7 @@ from multiprocessing import Process, freeze_support
 
 from flask import Flask, request
 from flask_restx import Api, Resource
+from flask_cors import CORS
 
 import argparse
 import os
@@ -12,6 +13,7 @@ import gym
 import copy
 import math
 import numpy as np
+import ssl
 import customEnv # package that has custom environment
 
 import torch
@@ -155,6 +157,7 @@ parser.add_argument('--pretrained',
 args = parser.parse_args()
 
 app = Flask(__name__)
+CORS(app)
 api = Api(app)
 
 gnet = None
@@ -172,6 +175,7 @@ class Trainer(Resource):
         whoami = list(data.keys())[0]
         plist = list(data[whoami].keys())
         dividedBW = (data[whoami]['Summary']['Available_BW'] / 1000000) / (len(plist) - 1) # in Mbps
+        # print('Time: ', data[whoami]['Summary']['timestamp'])
         if data[whoami]['Summary']['Available_BW'] == LONG_MAX:
             dividedBW = 5.0
 
@@ -434,4 +438,7 @@ if __name__ == "__main__":
     empty_workers = [i for i in range(args.numParticipant * (args.numParticipant - 1))]
     [w.start() for w in workers]
 
-    app.run(debug=True, host='0.0.0.0', port=9005)
+
+    ssl_context = ssl.SSLContext(ssl.PROTOCOL_TLS)
+    ssl_context.load_cert_chain(certfile='./cert/cert.crt', keyfile='./cert/cert.key')
+    app.run(debug=True, host='0.0.0.0', port=9005, ssl_context=ssl_context)

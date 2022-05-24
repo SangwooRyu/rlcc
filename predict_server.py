@@ -51,8 +51,11 @@ class A3C(nn.Module):
         self.eval()
         logits, _ = self.forward(s)
         prob = F.softmax(logits, dim=1).data
-        m = self.distribution(prob)
-        return m.sample().numpy()[0]
+        idx = torch.argmax(prob)
+        return idx
+
+        # m = self.distribution(prob)
+        # return m.sample().numpy()[0]
 
     def loss_func(self, s, a, v_t):
         self.train()
