@@ -26,6 +26,7 @@ from env_config import env_config
 
 os.environ["OMP_NUM_THREADS"] = "1"
 UPDATE_ITER = 5 # Here this is batch size
+MAX_EP_LEN = 100
 GAMMA = 0.9
 LONG_MAX = 9223372036854775807
 
@@ -78,8 +79,10 @@ class A2C(nn.Module):
         total_loss = (c_loss + a_loss).mean()
         return total_loss
 
-class A2CAgent:
+class A2CAgent(mp.Process):
     def __init__(self, gnet, ep_num, overall_r, res_queue, overall_r_best):
+        super(A2CAgent, self).__init__()
+        self.name = 'A2CAgent'
         self.ep_num = ep_num
         self.overall_r = overall_r
         self.res_queue = res_queue
@@ -109,14 +112,18 @@ class A2CAgent:
         self.ep_len = 0
         self.prev_action = np.int64(0)
 
+    def run(self):
+        print(f'Running {self.name}')
+
     def train(self, new_state, qoe, failure, ep_fin):
         done = False
+
         if failure:
-            qoe = -100
+            qoe = -500
             done = True
         
-        if ep_fin:
-            qoe = 100
+        if ep_fin or self.ep_len > MAX_EP_LEN:
+            qoe = 500
             done = True
 
         self.ep_r += qoe
@@ -257,6 +264,12 @@ class Trainer(Resource):
 
         # if config is not set, send full resolution
         if not config_set or whoami == dst_id:
+            if not config_set and whoami == dst_id:
+                print('Config not set and not target')
+            elif not config_set:
+                print('Config not set')
+            else:
+                print('Not target')
             dummy_obj = {}
             for p in plist:
                 if p == "Summary":
@@ -499,6 +512,7 @@ if __name__ == "__main__":
     overall_r_best = mp.Value('d', -100000.0)
 
     agent = A2CAgent(gnet, ep_num, overall_r, res_queue, overall_r_best)
+    agent.start()
 
     ssl_context = ssl.SSLContext(ssl.PROTOCOL_TLS)
     ssl_context.load_cert_chain(certfile='./cert/cert.crt', keyfile='./cert/cert.key')
