@@ -58,6 +58,6 @@ def record(ep_num, overall_r, ep_r, res_queue, overall_r_best, model):
     f.write(repr(overall_r.value) + "\n")
     f.close()
     print(
-        "Ep:", ep_num.value,
-        "| Ep_r: %.0f" % overall_r.value,
+        "Epoch:", ep_num.value,
+        "| Epoch_r: %.0f" % overall_r.value,
     )

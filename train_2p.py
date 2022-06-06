@@ -26,7 +26,6 @@ from env_config import env_config
 
 os.environ["OMP_NUM_THREADS"] = "1"
 UPDATE_ITER = 5 # Here this is batch size
-MAX_EP_LEN = 100
 GAMMA = 0.9
 LONG_MAX = 9223372036854775807
 
@@ -98,8 +97,7 @@ class A2CAgent(mp.Process):
         self.buffer_s = []
         self.buffer_r = []
 
-        self.ep_r = 0.
-        self.ep_len = 0
+        self.batch_r = 0.
         self.prev_action = np.int64(0)
 
     def clean(self):
@@ -108,43 +106,31 @@ class A2CAgent(mp.Process):
         self.buffer_a = []
         self.buffer_s = []
         self.buffer_r = []
-        self.ep_r = 0.
-        self.ep_len = 0
+        self.batch_r = 0.
         self.prev_action = np.int64(0)
 
     def run(self):
         print(f'Running {self.name}')
 
-    def train(self, new_state, qoe, failure, ep_fin):
-        done = False
-
-        if failure:
-            qoe = -500
-            done = True
-        
-        if ep_fin or self.ep_len > MAX_EP_LEN:
-            qoe = 500
-            done = True
+    def train(self, new_state, qoe):
+        # done = False
 
         self.ep_r += qoe
 
         self.buffer_a.append(self.prev_action)
         self.buffer_s.append(new_state)
-        self.buffer_r.append(qoe)
+        self.epoch_r.append(qoe)
 
-        if self.step_num % UPDATE_ITER == 0 or done:
+        if self.step_num % UPDATE_ITER == 0: # or done:
             push_and_pull(self.optimizer, self.model, done, new_state, self.buffer_s, self.buffer_a, self.buffer_r, GAMMA)
             self.buffer_s, self.buffer_a, self.buffer_r = [], [], []
             
-            if done:
-                record(self.ep_num, self.overall_r, self.ep_r, self.res_queue, self.overall_r_best, self.model)
-                self.curr_s = env.initial_state.copy()
-                self.ep_r = 0.
-                self.ep_len = 0
+            record(self.ep_num, self.overall_r, self.ep_r, self.res_queue, self.overall_r_best, self.model)
+            self.curr_s = env.initial_state.copy()
+            self.batch_r = 0.
 
         self.curr_s = new_state
         self.step_num += 1
-        self.ep_len += 1
 
         predicted_action = self.model.choose_action(v_wrap(new_state[None, :]))
         self.prev_action = predicted_action
@@ -167,11 +153,6 @@ agent = None
 res_queue = None
 
 all_data = {}
-tracelist = None
-trace_idx = -1
-tracelist_len = -1
-trace_finished = False
-overall_ep_num = 0
 src_id = None
 dst_id = None
 config_set = False
@@ -179,10 +160,8 @@ config_set = False
 def start_episode(episode_name):
     url = 'http://141.223.181.211:9005/start'
     headers = {'Content-Type': 'application/json', 'charset': 'UTF-8', 'Accept': '*/*'}
-    body = {
-        'filename': episode_name
-    }
-    response = requests.post(url, headers=headers, data=json.dumps(body))
+
+    response = requests.get(url, headers=headers)
     print("response status: ", response.status_code)
     return
 
@@ -198,10 +177,8 @@ def end_episode():
 @api.route('/start')
 class Starter(Resource):
     def get(self):
-        global trace_idx
         global config_set
-        trace_idx = 0
-        start_episode(tracelist[trace_idx])
+        start_episode()
 
         config_set = True
 
@@ -214,8 +191,6 @@ class Joiner(Resource):
     def post(self):
         global src_id
         global dst_id
-        global trace_idx
-        global trace_finished
         global config_set
 
         data = request.json
@@ -225,25 +200,13 @@ class Joiner(Resource):
         else:
             dst_id = data['pid']
             print('dst_id set to ', dst_id, ', from client')
-
-        if trace_idx > 0:
-            config_set = True
-
-        return {
-            'result': True
-        }
-
-@api.route('/tc_finish')
-class TCReceiver(Resource):
-    def get(self):
-        global trace_idx
-        global trace_finished
-        trace_finished = True
-        print('Trace ', tracelist[trace_idx], ' finished!')
+        
+        config_set = True
 
         return {
             'result': True
         }
+
 
 @api.route('/predict')
 class Trainer(Resource):
@@ -339,13 +302,9 @@ class Trainer(Resource):
         # print(f'Current State QoE Function is {params[0]} * {sum1} - {params[1]} * {sum2} - {params[2]} * {sum3} - {params[3]} * {sum4}')
         # print(f'Current State QoE is {reward_qoe}')
         # failure = True if reward_qoe < 0 else False
-        failure = False
-        if sum2 >= 1.25:
-            failure = True
-        elif sum3 >= 5000:
-            failure = True
+        # failure = False
 
-        next_action_idx = int(agent.train(new_state_, reward_qoe, failure, trace_finished)) # train(self, new_state, qoe, failure)
+        next_action_idx = int(agent.train(new_state_, reward_qoe)) # train(self, new_state, qoe, failure)
         next_action = env.layerType[next_action_idx]
         if 'layers' in data[whoami][p]:
             while next_action_idx > 0:
@@ -357,20 +316,6 @@ class Trainer(Resource):
         else:
             next_action_idx = 0
         return_obj[p] = next_action_idx
-
-        if failure:
-            end_episode()
-            trace_finished = True
-
-        if trace_finished:
-            trace_idx += 1
-  
-            if trace_idx >= tracelist_len:
-                # config_set = False
-                trace_idx = 0
-
-            start_episode(tracelist[trace_idx])
-            trace_finished = False
 
         return return_obj
 
@@ -434,9 +379,7 @@ class Saver(Resource):
 class Cleaner(Resource):
     def get(self, id):
         global all_data
-        global trace_idx
         global config_set
-        global trace_finished
         leaved_id = id
 
         if leaved_id == src_id:
@@ -467,18 +410,14 @@ class Cleaner(Resource):
         # new_state = all_data[p][leaved_id]['packetLoss'] + all_data[p][leaved_id]['delay'] + all_data[p][leaved_id]['jitter']
         new_state_ = np.array(new_state)
 
-        failure = True
-        next_action_idx = int(agent.train(new_state_, reward_qoe, failure, trace_finished))
+        # failure = True
+        next_action_idx = int(agent.train(new_state_, reward_qoe))
         
         for p in all_data:
             if leaved_id in all_data[p]:
                 del all_data[p][leaved_id]
 
         config_set = False
-
-        end_episode()
-
-        trace_finished = True
 
         return {
             'result': True
@@ -500,10 +439,6 @@ if __name__ == "__main__":
 
     gnet = A2C()
     gnet.share_memory()
-
-    trace_filepath = '/home/vmeeting/dev/traces/train'
-    tracelist = sorted([f for f in os.listdir(trace_filepath) if os.path.isfile(os.path.join(trace_filepath, f))])
-    tracelist_len = len(tracelist)
 
     # if args.pretrained:
     #     gnet.load_state_dict(torch.load(args.pretrained))
