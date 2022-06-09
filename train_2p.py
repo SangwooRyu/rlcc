@@ -113,19 +113,19 @@ class A2CAgent(mp.Process):
         print(f'Running {self.name}')
 
     def train(self, new_state, qoe):
-        # done = False
+        done = False
 
-        self.ep_r += qoe
+        self.batch_r += qoe
 
         self.buffer_a.append(self.prev_action)
         self.buffer_s.append(new_state)
-        self.epoch_r.append(qoe)
+        self.buffer_r.append(qoe)
 
-        if self.step_num % UPDATE_ITER == 0: # or done:
+        if self.step_num % UPDATE_ITER == 0 or done:
             push_and_pull(self.optimizer, self.model, done, new_state, self.buffer_s, self.buffer_a, self.buffer_r, GAMMA)
             self.buffer_s, self.buffer_a, self.buffer_r = [], [], []
             
-            record(self.ep_num, self.overall_r, self.ep_r, self.res_queue, self.overall_r_best, self.model)
+            record(self.ep_num, self.overall_r, self.batch_r, self.res_queue, self.overall_r_best, self.model)
             self.curr_s = env.initial_state.copy()
             self.batch_r = 0.
 
@@ -156,9 +156,10 @@ all_data = {}
 src_id = None
 dst_id = None
 config_set = False
+start_signal = False
 
-def start_episode(episode_name):
-    url = 'http://141.223.181.211:9005/start'
+def start_episode():
+    url = 'http://141.223.181.205:9005/start'
     headers = {'Content-Type': 'application/json', 'charset': 'UTF-8', 'Accept': '*/*'}
 
     response = requests.get(url, headers=headers)
@@ -166,7 +167,7 @@ def start_episode(episode_name):
     return
 
 def end_episode():
-    url = 'http://141.223.181.211:9005/end'
+    url = 'http://141.223.181.205:9005/end'
     headers = {'Content-Type': 'application/json', 'charset': 'UTF-8', 'Accept': '*/*'}
 
     response = requests.get(url, headers=headers)
@@ -177,10 +178,10 @@ def end_episode():
 @api.route('/start')
 class Starter(Resource):
     def get(self):
-        global config_set
+        global start_signal
         start_episode()
 
-        config_set = True
+        start_signal = True
 
         return {
             'result': True
@@ -226,13 +227,22 @@ class Trainer(Resource):
             dividedBW = 5.0
 
         # if config is not set, send full resolution
-        if not config_set or whoami == dst_id:
-            if not config_set and whoami == dst_id:
-                print('Config not set and not target')
-            elif not config_set:
-                print('Config not set')
-            else:
-                print('Not target')
+        if not start_signal or not config_set or whoami == src_id:
+            s = ''
+            if not config_set:
+                s += 'Config not set'
+            if not start_signal:
+                if s != '':
+                    s += ' & '
+                s += 'No start signal'
+            if whoami == src_id:
+                if s != '':
+                    s += ' & '
+                s += 'Not target'
+
+            if s != '':
+                print(s)
+
             dummy_obj = {}
             for p in plist:
                 if p == "Summary":
@@ -243,7 +253,7 @@ class Trainer(Resource):
         if whoami not in all_data:
             all_data[whoami] = {}
 
-        p = dst_id
+        p = src_id
 
         if p not in all_data[whoami]:
             all_data[whoami][p] = {}
@@ -384,10 +394,10 @@ class Cleaner(Resource):
 
         if leaved_id == src_id:
             return {
-                'result': 'Not the target'
+                'result': 'Nothing to clear'
             }
 
-        p = src_id
+        p = dst_id
 
         all_data[p][leaved_id]['prev_throughput'] = copy.deepcopy(all_data[p][leaved_id]['throughput'])
         all_data[p][leaved_id]['throughput'].insert(0, 0.0)

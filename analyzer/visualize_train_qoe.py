@@ -21,6 +21,6 @@ if __name__ == "__main__":
 
     x = range(0, len(qoe_list))
     plt.plot(x, qoe_list)
-    plt.savefig('./result/qoe.png', dpi=300)
+    plt.savefig('../result/qoe.png', dpi=300)
     
     print('Done')
