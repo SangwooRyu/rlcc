@@ -224,7 +224,7 @@ class Trainer(Resource):
         plist = list(data[whoami].keys())
         dividedBW = (data[whoami]['Summary']['Available_BW'] / 1000000) / (len(plist) - 1) # in Mbps
         if data[whoami]['Summary']['Available_BW'] == LONG_MAX:
-            dividedBW = 5.0
+            dividedBW = 1.2 # Sufficient for VP9 in jitsi
 
         # if config is not set, send full resolution
         if not start_signal or not config_set or whoami == src_id:
@@ -286,28 +286,39 @@ class Trainer(Resource):
         else:
             all_data[whoami][p]['throughput'].insert(0, 0.0)
         # all_data[whoami][p]['throughput'].insert(0,  data[whoami][p]['layers'][str(target_idx)]['bitrate'] / 1000000)
-        all_data[whoami][p]['throughput'].pop()          
+        all_data[whoami][p]['throughput'].pop()
         all_data[whoami][p]['jitter'].insert(0, data[whoami][p]['jitter_ms'])
-        all_data[whoami][p]['jitter'].pop()                   
+        all_data[whoami][p]['jitter'].pop()
         all_data[whoami][p]['packetLoss'].insert(0, 0 if data[whoami][p]['pkt_received'] == 0 else (data[whoami][p]['pkt_lost'] / (data[whoami][p]['pkt_received'] + data[whoami][p]['pkt_lost'])))
         all_data[whoami][p]['packetLoss'].pop()
 
         return_obj = {}
 
         fluctuation_penalty = np.sum(np.abs(np.array(all_data[whoami][p]['throughput']) - np.array(all_data[whoami][p]['prev_throughput'])))
+        # params[2] * sum(all_data[whoami][p]['delay']) - \
         # params[2] * math.log10(abs(sum(all_data[whoami][p]['delay'])) + 1) - \
-        reward_qoe = params[0] * sum(all_data[whoami][p]['throughput']) - \
-                        params[1] * sum(all_data[whoami][p]['packetLoss']) - \
-                        params[2] * sum(all_data[whoami][p]['delay']) - \
-                        params[3] * fluctuation_penalty
-        new_state = all_data[whoami][p]['packetLoss'] + all_data[whoami][p]['delay'] + all_data[whoami][p]['jitter'] + all_data[whoami][p]['bandwidth']
-        # new_state = all_data[whoami][p]['packetLoss'] + all_data[whoami][p]['delay'] + all_data[whoami][p]['jitter']
-        new_state_ = np.array(new_state)
-        sum1 = sum(all_data[whoami][p]['throughput'])
-        sum2 = sum(all_data[whoami][p]['packetLoss'])
-        # sum3 = math.log10(abs(sum(all_data[whoami][p]['delay'])) + 1)
-        sum3 = sum(all_data[whoami][p]['delay'])
+        # reward_qoe = params[0] * sum(all_data[whoami][p]['throughput']) - \
+        #                 params[1] * sum(all_data[whoami][p]['packetLoss']) - \
+        #                 params[2] * sum(all_data[whoami][p]['delay']) - \
+        #                 params[3] * fluctuation_penalty
+
+        thnp = np.array(all_data[whoami][p]['throughput'])
+        plnp = np.array(all_data[whoami][p]['packetLoss'])
+        dlnp = np.array(all_data[whoami][p]['delay'])
+        bwnp = np.array(all_data[whoami][p]['bandwidth'])
+        diffnp = np.clip(bwnp - thnp, None, 0.0)
+
+        sum1 = np.sum(thnp) + np.sum(diffnp)
+        sum2 = np.sum(plnp * bwnp)
+        sum3 = np.sum(dlnp * bwnp)
+        sum3 = math.log10(abs(sum3) + 1)
         sum4 = fluctuation_penalty
+
+        reward_qoe = params[0] * sum1 - params[1] * sum2 - params[2] * sum3 - params[3] * sum4
+
+        new_state = all_data[whoami][p]['packetLoss'] + all_data[whoami][p]['delay'] + all_data[whoami][p]['jitter'] + all_data[whoami][p]['bandwidth']
+        new_state_ = np.array(new_state)
+
         print(f'QoE is {reward_qoe} = {params[0]} * {sum1} - {params[1]} * {sum2} - {params[2]} * {sum3} - {params[3]} * {sum4}')
         # print(f'Current State QoE Function is {params[0]} * {sum1} - {params[1]} * {sum2} - {params[2]} * {sum3} - {params[3]} * {sum4}')
         # print(f'Current State QoE is {reward_qoe}')
@@ -411,13 +422,29 @@ class Cleaner(Resource):
         all_data[p][leaved_id]['bandwidth'].insert(0, 0.0)
         all_data[p][leaved_id]['bandwidth'].pop()
 
-        fluctuation_penalty = np.sum(np.abs(np.array(all_data[p][leaved_id]['throughput']) - np.array(all_data[p][leaved_id]['prev_throughput'])))
-        reward_qoe = params[0] * sum(all_data[p][leaved_id]['throughput']) - \
-                    params[1] * sum(all_data[p][leaved_id]['packetLoss']) - \
-                    params[2] * math.log10(abs(sum(all_data[p][leaved_id]['delay'])) + 1) - \
-                    params[3] * fluctuation_penalty
+        # params[2] * sum(all_data[whoami][p]['delay']) - \
+        # params[2] * math.log10(abs(sum(all_data[whoami][p]['delay'])) + 1) - \
+        # fluctuation_penalty = np.sum(np.abs(np.array(all_data[p][leaved_id]['throughput']) - np.array(all_data[p][leaved_id]['prev_throughput'])))
+        # reward_qoe = params[0] * sum(all_data[p][leaved_id]['throughput']) - \
+        #             params[1] * sum(all_data[p][leaved_id]['packetLoss']) - \
+        #             params[2] * sum(all_data[whoami][p]['delay']) - \
+        #             params[3] * fluctuation_penalty
+
+        thnp = np.array(all_data[whoami][p]['throughput'])
+        plnp = np.array(all_data[whoami][p]['packetLoss'])
+        dlnp = np.array(all_data[whoami][p]['delay'])
+        bwnp = np.array(all_data[whoami][p]['bandwidth'])
+        diffnp = np.clip(bwnp - thnp, None, 0.0)
+
+        sum1 = np.sum(thnp) + np.sum(diffnp)
+        sum2 = np.sum(plnp * bwnp)
+        sum3 = np.sum(dlnp * bwnp)
+        sum3 = math.log10(abs(sum3) + 1)
+        sum4 = fluctuation_penalty
+
+        reward_qoe = params[0] * sum1 - params[1] * sum2 - params[2] * sum3 - params[3] * sum4
+
         new_state = all_data[p][leaved_id]['packetLoss'] + all_data[p][leaved_id]['delay'] + all_data[p][leaved_id]['jitter'] + all_data[p][leaved_id]['bandwidth']
-        # new_state = all_data[p][leaved_id]['packetLoss'] + all_data[p][leaved_id]['delay'] + all_data[p][leaved_id]['jitter']
         new_state_ = np.array(new_state)
 
         # failure = True

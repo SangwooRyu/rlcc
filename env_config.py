@@ -11,8 +11,8 @@ class env_config:
         self.num_params = 4
         self.params = np.zeros(self.num_params) # 0: throughput, 1: loss, 2: delay, 3: smoothness
         self.params[0] = 50
-        self.params[1] = 50
-        self.params[2] = 10
+        self.params[1] = 40
+        self.params[2] = 8
         self.params[3] = 30
 
         self.discount_factor = 0.9
