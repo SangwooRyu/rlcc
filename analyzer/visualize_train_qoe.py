@@ -1,5 +1,6 @@
 import matplotlib.pyplot as plt
 import argparse
+import numpy as np
 
 
 parser = argparse.ArgumentParser(description='RL QoE Visualizer')
@@ -19,11 +20,18 @@ args = parser.parse_args()
 #     '20220611-231341',
 #     '20220612-224030',
 #     '20220614-004402',
-#     '20220614-144500'
+#     '20220614-144500',
+#     '20220615-002053',
+#     '20220615-120951'
 # ]
 filelist = [
-    
+    '20220607-193719',
+    '20220614-144500',
+    '20220615-120951'
 ]
+
+def moving_average(x, w):
+    return np.convolve(x, np.ones(w), 'valid') / w
 
 if __name__ == "__main__":
     for i in range(0, len(filelist)):
@@ -31,6 +39,10 @@ if __name__ == "__main__":
         target_filename = 'result/qoe_' + filelist[i] + '.txt'
 
         print('Processing ', target_filename, '...')
+
+        plt.title('Training Curve')
+        plt.xlabel('Epoch')
+        plt.ylabel('Reward')
 
         qoe_list = []
 
@@ -42,7 +54,15 @@ if __name__ == "__main__":
             qoe_list.append(qoe_value)
 
         x = range(0, len(qoe_list))
-        plt.plot(x, qoe_list)
+        plt.plot(x, qoe_list, color='blue')
+
+        np_x = np.array(x)
+        np_qoe = np.array(qoe_list)
+        np_x = moving_average(np_x, 1000)
+        np_qoe = moving_average(np_qoe, 1000)
+        
+        plt.plot(np_x, np_qoe, color='red')
+
         plt.savefig('result_fig/qoe_' + filelist[i] +'.png', dpi=300)
         plt.clf()
     
