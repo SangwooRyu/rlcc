@@ -8,20 +8,15 @@ import numpy as np
 import pandas as pd
 
 parser = argparse.ArgumentParser(description='Client Result Summarizer')
-parser.add_argument('--num_prefix',
-                    help='num prefix of result file')
-parser.add_argument('--network_prefix',
-                    help='network prefix of result file')
+parser.add_argument('--prefix',
+                    help='prefix of result file')
 args = parser.parse_args()
 
 
 if __name__ == "__main__":
-    num_prefix = args.num_prefix
-    network_prefix = args.network_prefix
-    original_prefix = num_prefix + '_original_' + network_prefix
-    rl_prefix = num_prefix + '_rl_' + network_prefix
-    data_path_1 = './result/result_client_' + original_prefix + '.json'
-    data_path_2 = './result/result_client_' + rl_prefix + '.json'
+    prefix = args.prefix
+    data_path_1 = './result/result_client_' + prefix + '.json'
+    data_path_2 = './result/result_client_' + prefix + '.json'
 
     obj1 = {}
     obj2 = {}
