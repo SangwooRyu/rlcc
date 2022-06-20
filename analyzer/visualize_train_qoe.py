@@ -36,7 +36,7 @@ def moving_average(x, w):
 if __name__ == "__main__":
     for i in range(0, len(filelist)):
         # target_filename = args.filename
-        target_filename = 'result/qoe_' + filelist[i] + '.txt'
+        target_filename = 'result/qoe/qoe_' + filelist[i] + '.txt'
 
         print('Processing ', target_filename, '...')
 
@@ -54,15 +54,16 @@ if __name__ == "__main__":
             qoe_list.append(qoe_value)
 
         x = range(0, len(qoe_list))
-        plt.plot(x, qoe_list, color='blue')
+        plt.plot(x, qoe_list, label="Actual Reward", color='blue')
 
         np_x = np.array(x)
         np_qoe = np.array(qoe_list)
         np_x = moving_average(np_x, 1000)
         np_qoe = moving_average(np_qoe, 1000)
         
-        plt.plot(np_x, np_qoe, color='red')
+        plt.plot(np_x, np_qoe, label="Moving Average", color='red')
 
+        plt.legend()
         plt.savefig('result_fig/qoe_' + filelist[i] +'.png', dpi=300)
         plt.clf()
     
