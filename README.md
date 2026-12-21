@@ -2,11 +2,6 @@
 
 Baseline for RL Congestion Controller
 
-Related repositories:
-
-- [rlcc-adv](https://github.com/SangwooRyu/rlcc-adv)
-- [rlcc-noms](https://github.com/SangwooRyu/rlcc-noms)
-
 - Install Environment (Please manually install if some packages are missed)
 
 ```shell
@@ -59,3 +54,8 @@ Make spaces.Box 1d-array with size observation_type_number * history_size (becau
 - https://towardsdatascience.com/beginners-guide-to-custom-environments-in-openai-s-gym-989371673952
 
 - https://github.com/MorvanZhou/pytorch-A3C
+
+## Related Repositories
+
+- [rlcc-adv](https://github.com/SangwooRyu/rlcc-adv)
+- [rlcc-noms](https://github.com/SangwooRyu/rlcc-noms)
