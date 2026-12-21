@@ -1,11 +1,16 @@
-# RL_CongestionController
+# RL-based Congestion Control (RLCC)
 
 Baseline for RL Congestion Controller
+
+Related repositories:
+
+- [rlcc-adv](https://github.com/SangwooRyu/rlcc-adv)
+- [rlcc-noms](https://github.com/SangwooRyu/rlcc-noms)
 
 - Install Environment (Please manually install if some packages are missed)
 
 ```shell
-conda env create -f environmnet.yml
+conda env create -f environment.yml
 conda activate torch
 pip install -e gymEnv
 ```
